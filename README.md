@@ -20,16 +20,27 @@ download caches are intentionally excluded from source control.
 ## Quality gates
 
 ```bash
-npm run typecheck
-npm run lint
-npm run build
+npm run test:all
 ```
+
+The harness includes unit tests for sunlight and ranking, component interaction
+tests, vector-tile decoding checks, production server smoke tests, and desktop
+plus mobile Playwright flows. Coverage thresholds are enforced with
+`npm run test:coverage`.
+
+Development follows `main` → `dev` → `feat/*` branches with Conventional Commit
+messages. Feature branches merge into `dev` only after every quality gate passes.
+
+## Runtime reliability
+
+The MapLibre parsing worker is pinned under `public/vendor/` so Vite, Cloudflare,
+and local development load the same tested worker bundle. Manhattan's building
+tiles and base style are local-first; the core visualization does not depend on
+a third-party map service being online.
 
 ## Data attribution
 
 - NYC OTI Building Footprints
-- OpenStreetMap contributors
-- OpenFreeMap / OpenMapTiles
 
 The moving shadows in phase one are a performant visual approximation. They are
 not yet the analytical sunlight model used to make venue recommendations.

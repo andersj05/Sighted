@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  Crosshair,
-  LocateFixed,
+  ArrowUpRight,
   MapPin,
-  Navigation,
-  Search,
   Sparkles,
   Sun,
+  X,
 } from "lucide-react";
 import {
   type CustomLayerInterface,
@@ -24,6 +22,20 @@ import {
   getManhattanMinutesNow,
   getSolarPosition,
 } from "../lib/solar";
+import { DiscoveryControls } from "./DiscoveryControls";
+import {
+  rankVenues,
+  type Landmark,
+  type RankedVenue,
+} from "../lib/discovery";
+import {
+  DEFAULT_ORIGIN,
+  INITIAL_VIEW,
+  isInsideManhattan,
+  LOCAL_MAP_STYLE,
+  MANHATTAN_BOUNDS,
+  type Origin,
+} from "../lib/map-config";
 
 type DataManifest = {
   featureCount: number;
@@ -31,15 +43,6 @@ type DataManifest = {
   tileBytes: number;
   generatedAt: string;
 };
-
-type Origin = { longitude: number; latitude: number };
-
-const MANHATTAN_BOUNDS: [[number, number], [number, number]] = [
-  [-74.0479, 40.6829],
-  [-73.9067, 40.882],
-];
-const DEFAULT_ORIGIN: Origin = { longitude: -73.9946, latitude: 40.7359 };
-const intents = ["Dinner", "Cocktails", "Coffee", "Rooftop", "Quiet", "Lively"];
 
 const formatCount = (value: number) =>
   new Intl.NumberFormat("en-US", { notation: "compact" }).format(value);
@@ -131,10 +134,17 @@ export function ManhattanExperience() {
   });
   const [manifest, setManifest] = useState<DataManifest | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [visibleBuildingCount, setVisibleBuildingCount] = useState(0);
+  const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const [locationMessage, setLocationMessage] = useState(
     "Tap the map to move your origin",
   );
   const [fps, setFps] = useState(0);
+  const [results, setResults] = useState<RankedVenue[]>([]);
+  const [showResults, setShowResults] = useState(false);
+  const [showHowItWorks, setShowHowItWorks] = useState(false);
 
   const solar = useMemo(
     () => getSolarPosition(new Date(), timeMinutes),
@@ -161,14 +171,21 @@ export function ManhattanExperience() {
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+    let disposed = false;
+    setMapReady(false);
+    setMapStatus("loading");
+    maplibregl.setWorkerUrl(
+      new URL("/vendor/maplibre-gl-worker.mjs", window.location.origin).href,
+    );
+    maplibregl.setWorkerCount(2);
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: "https://tiles.openfreemap.org/styles/dark",
-      center: [-73.9752, 40.7573],
-      zoom: 11.25,
-      pitch: 51,
-      bearing: -28,
+      style: LOCAL_MAP_STYLE,
+      center: INITIAL_VIEW.center,
+      zoom: INITIAL_VIEW.zoom,
+      pitch: INITIAL_VIEW.pitch,
+      bearing: INITIAL_VIEW.bearing,
       minZoom: 10.3,
       maxZoom: 18,
       maxBounds: [
@@ -189,15 +206,13 @@ export function ManhattanExperience() {
     );
 
     map.on("load", () => {
-      for (const layer of map.getStyle().layers ?? []) {
-        if (layer.type === "fill-extrusion") {
-          map.setLayoutProperty(layer.id, "visibility", "none");
-        }
-      }
-
+      const buildingTileRoot = new URL(
+        "/data/manhattan-buildings/",
+        window.location.origin,
+      ).href;
       map.addSource("nyc-buildings", {
         type: "vector",
-        tiles: ["/data/manhattan-buildings/{z}/{x}/{y}.pbf"],
+        tiles: [`${buildingTileRoot}{z}/{x}/{y}.pbf`],
         minzoom: 11,
         maxzoom: 16,
         bounds: MANHATTAN_BOUNDS.flat() as [number, number, number, number],
@@ -210,7 +225,7 @@ export function ManhattanExperience() {
           type: "fill",
           source: "nyc-buildings",
           "source-layer": "buildings",
-          minzoom: 12.4,
+          minzoom: 11.6,
           paint: {
             "fill-color": "#070b12",
             "fill-opacity": 0.035 + index * 0.012,
@@ -225,8 +240,8 @@ export function ManhattanExperience() {
         type: "fill",
         source: "nyc-buildings",
         "source-layer": "buildings",
-        minzoom: 10.8,
-        maxzoom: 13.25,
+        minzoom: 10.3,
+        maxzoom: 12.9,
         paint: {
           "fill-color": [
             "interpolate",
@@ -249,7 +264,7 @@ export function ManhattanExperience() {
         type: "fill-extrusion",
         source: "nyc-buildings",
         "source-layer": "buildings",
-        minzoom: 13.1,
+        minzoom: 12.3,
         paint: {
           "fill-extrusion-height": [
             "*",
@@ -275,6 +290,27 @@ export function ManhattanExperience() {
 
       map.addLayer(createSelectionLayer(map, originRef));
       setMapReady(true);
+      const confirmBuildingRender = () => {
+        if (!map.isSourceLoaded("nyc-buildings")) return;
+        const count = map.queryRenderedFeatures({
+          layers: [
+            "manhattan-building-footprints",
+            "manhattan-buildings-3d",
+          ],
+        }).length;
+        if (count === 0) return;
+        map.off("render", confirmBuildingRender);
+        if (!disposed) {
+          setVisibleBuildingCount(count);
+          setMapStatus("ready");
+        }
+      };
+      map.on("render", confirmBuildingRender);
+    });
+
+    map.on("error", (event) => {
+      console.error("Sighted map error", event.error);
+      if (!disposed) setMapStatus("error");
     });
 
     map.on("click", (event: MapMouseEvent) => {
@@ -291,7 +327,13 @@ export function ManhattanExperience() {
       .setLngLat([DEFAULT_ORIGIN.longitude, DEFAULT_ORIGIN.latitude])
       .addTo(map);
 
+    const resizeObserver = new ResizeObserver(() => map.resize());
+    resizeObserver.observe(mapContainerRef.current);
+    requestAnimationFrame(() => map.resize());
+
     return () => {
+      disposed = true;
+      resizeObserver.disconnect();
       markerRef.current?.remove();
       markerRef.current = null;
       map.remove();
@@ -301,7 +343,7 @@ export function ManhattanExperience() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map) return;
+    if (!mapReady || !map || !map.isStyleLoaded()) return;
 
     const oppositeAzimuth = ((solar.azimuth + 180) * Math.PI) / 180;
     const length = Math.min(
@@ -365,12 +407,7 @@ export function ManhattanExperience() {
           longitude: coords.longitude,
           latitude: coords.latitude,
         };
-        const isManhattan =
-          next.longitude >= MANHATTAN_BOUNDS[0][0] &&
-          next.longitude <= MANHATTAN_BOUNDS[1][0] &&
-          next.latitude >= MANHATTAN_BOUNDS[0][1] &&
-          next.latitude <= MANHATTAN_BOUNDS[1][1];
-        if (!isManhattan) {
+        if (!isInsideManhattan(next)) {
           setLocationMessage("You’re outside Manhattan — try the demo origin");
           return;
         }
@@ -385,6 +422,33 @@ export function ManhattanExperience() {
       () => setLocationMessage("Location was unavailable — tap the map instead"),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 },
     );
+  };
+
+  const flyToOrigin = (next: Origin, zoom = 15) => {
+    mapRef.current?.flyTo({
+      center: [next.longitude, next.latitude],
+      zoom,
+      pitch: 58,
+      duration: 1200,
+    });
+  };
+
+  const selectLandmark = (landmark: Landmark) => {
+    updateOrigin(landmark.origin, `${landmark.name}, ${landmark.neighborhood}`);
+    flyToOrigin(landmark.origin, landmark.zoom);
+  };
+
+  const discover = () => {
+    const ranked = rankVenues({
+      origin,
+      intent: selectedIntent,
+      walkMinutes,
+      solarAzimuth: solar.azimuth,
+      solarElevation: solar.elevation,
+    }).slice(0, 3);
+    setResults(ranked);
+    setShowResults(true);
+    if (ranked[0]) flyToOrigin(ranked[0].origin, 15.25);
   };
 
   return (
@@ -403,110 +467,45 @@ export function ManhattanExperience() {
           <span className="status-dot" />
           Manhattan feasibility build
         </div>
-        <button className="ghost-button" type="button">
+        <button
+          className="ghost-button"
+          type="button"
+          onClick={() => setShowHowItWorks(true)}
+        >
           <Sparkles size={15} />
           How it works
         </button>
       </header>
 
       <section className="map-stage" aria-label="Interactive 3D map of Manhattan">
-        <div ref={mapContainerRef} className="map-canvas" />
+        <div
+          ref={mapContainerRef}
+          className="map-canvas"
+          data-testid="manhattan-map"
+        />
         <div className="map-vignette" aria-hidden="true" />
 
-        <aside className="control-panel" aria-label="Discovery controls">
-          <div className="eyebrow">Explore by atmosphere</div>
-          <h1>
-            Find your place
-            <br />
-            in the light.
-          </h1>
-          <p className="lede">
-            Drop into Manhattan and discover what will feel right when you arrive.
-          </p>
+        <DiscoveryControls
+          selectedIntent={selectedIntent}
+          walkMinutes={walkMinutes}
+          locationMessage={locationMessage}
+          onIntentChange={setSelectedIntent}
+          onWalkMinutesChange={setWalkMinutes}
+          onLocate={locate}
+          onResetOrigin={() => {
+            updateOrigin(DEFAULT_ORIGIN, "Demo origin: Greenwich Village");
+            flyToOrigin(DEFAULT_ORIGIN, 14.6);
+          }}
+          onSelectLandmark={selectLandmark}
+          onDiscover={discover}
+        />
 
-          <label className="search-control">
-            <Search size={17} />
-            <input
-              aria-label="Search a Manhattan address"
-              placeholder="Search a Manhattan address"
-            />
-            <span className="keycap">⌘K</span>
-          </label>
-
-          <div className="origin-actions">
-            <button className="primary-action" type="button" onClick={locate}>
-              <LocateFixed size={17} />
-              Use my location
-            </button>
-            <button
-              className="icon-action"
-              type="button"
-              aria-label="Return to demo origin"
-              onClick={() => {
-                updateOrigin(DEFAULT_ORIGIN, "Demo origin: Greenwich Village");
-                mapRef.current?.flyTo({
-                  center: [DEFAULT_ORIGIN.longitude, DEFAULT_ORIGIN.latitude],
-                  zoom: 14.6,
-                  pitch: 58,
-                  duration: 1400,
-                });
-              }}
-            >
-              <Crosshair size={18} />
-            </button>
-          </div>
-          <div className="location-note">
-            <MapPin size={13} />
-            {locationMessage}
-          </div>
-
-          <div className="section-rule" />
-          <div className="field-header">
-            <span>What are you in the mood for?</span>
-            <span className="step-index">01</span>
-          </div>
-          <div className="chip-grid">
-            {intents.map((intent) => (
-              <button
-                className={
-                  selectedIntent === intent ? "intent-chip active" : "intent-chip"
-                }
-                type="button"
-                key={intent}
-                onClick={() => setSelectedIntent(intent)}
-                aria-pressed={selectedIntent === intent}
-              >
-                {intent}
-              </button>
-            ))}
-          </div>
-
-          <div className="field-header walk-header">
-            <span>How far would you walk?</span>
-            <strong>{walkMinutes} min</strong>
-          </div>
-          <input
-            className="walk-slider"
-            type="range"
-            min="5"
-            max="30"
-            step="5"
-            value={walkMinutes}
-            onChange={(event) => setWalkMinutes(Number(event.target.value))}
-            aria-label="Walking time"
-          />
-          <div className="range-labels">
-            <span>5 min</span>
-            <span>30 min</span>
-          </div>
-
-          <button className="discover-button" type="button">
-            Show places in the light
-            <Navigation size={17} fill="currentColor" />
-          </button>
-        </aside>
-
-        <div className="telemetry" aria-label="Prototype performance">
+        <div
+          className="telemetry"
+          aria-label="Prototype performance"
+          data-map-status={mapStatus}
+          data-visible-buildings={visibleBuildingCount}
+        >
           <div>
             <span>Render</span>
             <strong>{fps || "—"} FPS</strong>
@@ -516,8 +515,8 @@ export function ManhattanExperience() {
             <strong>{manifest ? formatCount(manifest.featureCount) : "Loading"}</strong>
           </div>
           <div>
-            <span>Engine</span>
-            <strong>WebGL 2</strong>
+            <span>Map</span>
+            <strong>{mapStatus === "ready" ? "Ready" : mapStatus}</strong>
           </div>
         </div>
 
@@ -571,7 +570,94 @@ export function ManhattanExperience() {
           {origin.latitude.toFixed(4)}° N&nbsp;&nbsp;{" "}
           {Math.abs(origin.longitude).toFixed(4)}° W
         </div>
+
+        {showResults ? (
+          <section
+            className="results-panel"
+            aria-label="Places in the light"
+            data-testid="discovery-results"
+          >
+            <div className="results-heading">
+              <div>
+                <span>Sighted picks</span>
+                <strong>{selectedIntent} near this pin</strong>
+              </div>
+              <button
+                type="button"
+                aria-label="Close recommendations"
+                onClick={() => setShowResults(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="results-disclaimer">
+              Prototype venues demonstrate the ranking experience; live venue
+              data arrives in the next phase.
+            </p>
+            <div className="result-list">
+              {results.map((venue, index) => (
+                <button
+                  type="button"
+                  className="result-card"
+                  key={venue.id}
+                  onClick={() => {
+                    updateOrigin(venue.origin, `${venue.name}, ${venue.neighborhood}`);
+                    flyToOrigin(venue.origin, 16);
+                  }}
+                >
+                  <span className="result-rank">0{index + 1}</span>
+                  <span className="result-copy">
+                    <strong>{venue.name}</strong>
+                    <small>
+                      <MapPin size={11} />
+                      {venue.neighborhood} · {venue.walkMinutes} min
+                    </small>
+                    <span>{venue.note}</span>
+                  </span>
+                  <span className="sun-score">
+                    {venue.sunlightScore}
+                    <small>sun</small>
+                  </span>
+                  <ArrowUpRight size={15} />
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </section>
+
+      {showHowItWorks ? (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            className="how-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="how-it-works-title"
+          >
+            <button
+              className="modal-close"
+              type="button"
+              aria-label="Close how it works"
+              onClick={() => setShowHowItWorks(false)}
+            >
+              <X size={18} />
+            </button>
+            <span className="eyebrow">How Sighted works</span>
+            <h2 id="how-it-works-title">Choose a feeling, then follow the light.</h2>
+            <ol>
+              <li>Search a Manhattan landmark, use your location, or tap the map.</li>
+              <li>Set the atmosphere, walking time, and time of day.</li>
+              <li>
+                Sighted weighs distance, intent, sun angle, and terrace orientation.
+              </li>
+            </ol>
+            <p>
+              This feasibility build uses all 45,000+ Manhattan building
+              footprints. Venue data is currently a clearly labeled prototype set.
+            </p>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "name": "site-creator-vinext-starter",
+  "name": "sighted",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -9,8 +9,14 @@
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
-    "test": "npm run build && node --test tests/rendered-html.test.mjs",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit tests/components",
+    "test:integration": "vitest run tests/integration",
+    "test:coverage": "vitest run --coverage",
+    "test:smoke": "node --test tests/rendered-html.test.mjs",
+    "test:e2e": "playwright test",
+    "test:all": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:smoke && npm run test:e2e",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "data:buildings": "node scripts/build-manhattan-buildings.mjs",
     "db:generate": "drizzle-kit generate"
@@ -20,7 +26,7 @@
     "geojson-vt": "4.0.3",
     "lucide-react": "1.26.0",
     "maplibre-gl": "6.0.0",
-    "next": "16.2.6",
+    "next": "^16.2.11",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "three": "0.185.1",
@@ -29,7 +35,11 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",
     "@cloudflare/workers-types": "4.20260702.1",
+    "@playwright/test": "^1.62.0",
     "@tailwindcss/postcss": "4.2.1",
+    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/geojson-vt": "3.2.5",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
@@ -37,15 +47,22 @@
     "@types/three": "0.185.1",
     "@vitejs/plugin-react": "6.0.2",
     "@vitejs/plugin-rsc": "0.5.26",
+    "@vitest/coverage-v8": "^4.1.10",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.6",
+    "jsdom": "^29.1.1",
     "react-server-dom-webpack": "19.2.6",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
     "vinext": "0.0.50",
     "vite": "8.0.13",
+    "vitest": "^4.1.10",
     "wrangler": "4.92.0"
+  },
+  "overrides": {
+    "postcss": "8.5.23",
+    "sharp": "0.35.3"
   },
   "type": "module"
 }

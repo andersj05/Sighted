@@ -1,0 +1,46 @@
+import type { StyleSpecification } from "maplibre-gl";
+
+export type Origin = { longitude: number; latitude: number };
+
+export const MANHATTAN_BOUNDS: [[number, number], [number, number]] = [
+  [-74.0479, 40.6829],
+  [-73.9067, 40.882],
+];
+
+export const DEFAULT_ORIGIN: Origin = {
+  longitude: -73.9946,
+  latitude: 40.7359,
+};
+
+export const INITIAL_VIEW = {
+  center: [-73.9855, 40.7484] as [number, number],
+  zoom: 13.45,
+  pitch: 58,
+  bearing: -28,
+};
+
+/**
+ * A deliberately local-first style. The experience remains useful when a
+ * third-party basemap is blocked or offline; Manhattan's bundled building
+ * tiles are the primary visual layer.
+ */
+export const LOCAL_MAP_STYLE: StyleSpecification = {
+  version: 8,
+  name: "Sighted local-first",
+  sources: {},
+  layers: [
+    {
+      id: "sighted-background",
+      type: "background",
+      paint: {
+        "background-color": "#0b1820",
+      },
+    },
+  ],
+};
+
+export const isInsideManhattan = ({ longitude, latitude }: Origin) =>
+  longitude >= MANHATTAN_BOUNDS[0][0] &&
+  longitude <= MANHATTAN_BOUNDS[1][0] &&
+  latitude >= MANHATTAN_BOUNDS[0][1] &&
+  latitude <= MANHATTAN_BOUNDS[1][1];

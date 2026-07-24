@@ -78,14 +78,20 @@ export const getSolarPosition = (
     0.002697 * Math.cos(3 * gamma) +
     0.00148 * Math.sin(3 * gamma);
   const zoneOffsetMinutes =
-    (date.getTime() -
-      new Date(date.toLocaleString("en-US", { timeZone: MANHATTAN_TIME_ZONE })).getTime()) /
+    (Date.UTC(
+      local.year,
+      local.month - 1,
+      local.day,
+      local.hour,
+      local.minute,
+    ) -
+      date.getTime()) /
     60_000;
   const trueSolarMinutes =
     minutesSinceMidnight +
     equationOfTime +
     4 * MANHATTAN_LONGITUDE +
-    zoneOffsetMinutes;
+    -zoneOffsetMinutes;
   const hourAngle = ((trueSolarMinutes / 4 - 180) * Math.PI) / 180;
   const latitude = (MANHATTAN_LATITUDE * Math.PI) / 180;
   const cosineZenith =
