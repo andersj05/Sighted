@@ -7,6 +7,7 @@ const componentPath = resolve(
   "app/components/ManhattanExperience.tsx",
 );
 const worldSunPath = resolve(process.cwd(), "app/lib/world-sun.ts");
+const stylePath = resolve(process.cwd(), "app/globals.css");
 const landPath = resolve(process.cwd(), "public/data/manhattan-land.geojson");
 
 describe("demand-driven rendering architecture", () => {
@@ -31,6 +32,13 @@ describe("demand-driven rendering architecture", () => {
     );
     expect(source).toContain(".slice(0, 140)");
     expect(source).toContain("maxTileCacheSize: 36");
+  });
+
+  it("keeps the interface rectilinear outside semantic circular controls", async () => {
+    const styles = await readFile(stylePath, "utf8");
+
+    expect(styles).not.toMatch(/border-radius:\s*(?:[6-9]|[1-9]\d+)px/);
+    expect(styles).not.toContain("border-radius: 999px");
   });
 });
 

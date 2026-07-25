@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildRouteSteps,
   buildWalkingRoute,
   distanceMeters,
   rankVenues,
@@ -87,6 +88,19 @@ describe("discovery ranking", () => {
           coordinate[1] !== list[index - 1][1],
       ),
     ).toBe(true);
+  });
+
+  it("creates one visual checkpoint for every route leg", () => {
+    const route = buildWalkingRoute(origin, {
+      longitude: -73.9891,
+      latitude: 40.742,
+    });
+    const steps = buildRouteSteps(route);
+
+    expect(steps.features).toHaveLength(route.geometry.coordinates.length - 1);
+    expect(steps.features.map((feature) => feature.properties.sequence)).toEqual([
+      1, 2,
+    ]);
   });
 
   it("gives no sunlight score after sunset", () => {

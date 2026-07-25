@@ -28,6 +28,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  buildRouteSteps,
   buildWalkingRoute,
   rankVenues,
   type Landmark,
@@ -46,7 +47,7 @@ import {
   getManhattanMinutesNow,
   getSolarPosition,
 } from "../lib/solar";
-import { WorldSunLayer } from "../lib/world-sun";
+import { SUN_ANCHOR, WorldSunLayer } from "../lib/world-sun";
 import { DiscoveryControls } from "./DiscoveryControls";
 
 type DataManifest = {
@@ -339,6 +340,10 @@ export function ManhattanExperience() {
       | GeoJSONSource
       | undefined;
     routeSource?.setData(EMPTY_FEATURES);
+    const stepSource = mapRef.current?.getSource("walking-route-steps") as
+      | GeoJSONSource
+      | undefined;
+    stepSource?.setData(EMPTY_FEATURES);
   }, []);
 
   useEffect(() => {
@@ -470,7 +475,6 @@ export function ManhattanExperience() {
         },
         firstLabelLayerId,
       );
-
       map.addSource("walking-zone", {
         type: "geojson",
         data: createWalkZone(DEFAULT_ORIGIN, 15),
@@ -614,6 +618,38 @@ export function ManhattanExperience() {
               "#ff8659",
             ],
             "line-width": 4,
+          },
+        },
+        firstLabelLayerId,
+      );
+      map.addSource("walking-route-steps", {
+        type: "geojson",
+        data: EMPTY_FEATURES,
+      });
+      map.addLayer(
+        {
+          id: "walking-route-step-casing",
+          type: "circle",
+          source: "walking-route-steps",
+          paint: {
+            "circle-radius": 6,
+            "circle-color": "#0a0d0d",
+            "circle-stroke-color": "#0a0d0d",
+            "circle-stroke-width": 2,
+          },
+        },
+        firstLabelLayerId,
+      );
+      map.addLayer(
+        {
+          id: "walking-route-steps",
+          type: "circle",
+          source: "walking-route-steps",
+          paint: {
+            "circle-radius": 2.5,
+            "circle-color": "#f4bd5a",
+            "circle-stroke-color": "#fff0c3",
+            "circle-stroke-width": 0.7,
           },
         },
         firstLabelLayerId,
@@ -799,6 +835,10 @@ export function ManhattanExperience() {
       const route = buildWalkingRoute(originRef.current, venue.origin);
       const source = map.getSource("walking-route") as GeoJSONSource | undefined;
       source?.setData(route);
+      const stepSource = map.getSource("walking-route-steps") as
+        | GeoJSONSource
+        | undefined;
+      stepSource?.setData(buildRouteSteps(route));
       destinationMarkerRef.current?.remove();
       destinationMarkerRef.current = new maplibregl.Marker({
         element: createDestinationMarker(),
@@ -846,6 +886,17 @@ export function ManhattanExperience() {
     if (ranked[0]) previewRoute(ranked[0]);
   };
 
+  const orientTowardSun = () => {
+    mapRef.current?.easeTo({
+      center: [SUN_ANCHOR.longitude, SUN_ANCHOR.latitude],
+      bearing: solar.azimuth,
+      pitch: 72,
+      zoom: 14,
+      duration: 1100,
+      essential: true,
+    });
+  };
+
   const experienceStyle = {
     "--sky": palette.sky,
     "--water": palette.water,
@@ -872,12 +923,13 @@ export function ManhattanExperience() {
             <span className="brand-mark">
               <Sun size={15} strokeWidth={2.2} />
             </span>
-            <span>Sighted</span>
+            <span className="brand-name">Sighted</span>
+            <span className="brand-edition">Manhattan / 01</span>
           </a>
           <div className="place-context">
-            <span>Manhattan</span>
+            <span>NYC / Manhattan</span>
             <i />
-            <strong>Light map</strong>
+            <strong>Solar atlas</strong>
           </div>
           <button
             className="ghost-button"
@@ -919,13 +971,18 @@ export function ManhattanExperience() {
           <span>{manifest ? `${formatCount(manifest.featureCount)} modeled` : "Loading data"}</span>
         </div>
 
+        <div className="map-coordinate-readout" aria-hidden="true">
+          <span>{origin.latitude.toFixed(3)}° N</span>
+          <span>{Math.abs(origin.longitude).toFixed(3)}° W</span>
+        </div>
+
         <section className="sun-console" aria-label="Sunlight time controls">
           <div className="sun-readout">
             <span className="sun-icon">
               <Sun size={18} />
             </span>
             <div>
-              <span>Manhattan light</span>
+              <span>Solar time / Manhattan</span>
               <strong>{formatManhattanTime(solar.date)}</strong>
             </div>
           </div>
@@ -992,6 +1049,15 @@ export function ManhattanExperience() {
           >
             Now
           </button>
+          <button
+            className="sun-view-button"
+            type="button"
+            aria-label="Orient map toward the sun"
+            onClick={orientTowardSun}
+          >
+            <Sun size={14} />
+            <span>View sun</span>
+          </button>
         </section>
 
         {selectedVenue ? (
@@ -1000,7 +1066,7 @@ export function ManhattanExperience() {
               <Route size={16} />
             </span>
             <div>
-              <small>Walking preview</small>
+              <small>Route study</small>
               <strong>{selectedVenue.name}</strong>
             </div>
             <span className="route-meta">
@@ -1022,8 +1088,8 @@ export function ManhattanExperience() {
           >
             <div className="results-heading">
               <div>
-                <span>Sighted for {formatManhattanTime(solar.date)}</span>
-                <strong>{selectedIntent} within reach</strong>
+                <span>Field notes / {formatManhattanTime(solar.date)}</span>
+                <strong>{selectedIntent}, ranked by light</strong>
               </div>
               <button
                 type="button"
@@ -1034,7 +1100,7 @@ export function ManhattanExperience() {
               </button>
             </div>
             <p className="results-disclaimer">
-              Concept venues demonstrate sunlight ranking and route interactions.
+              Prototype venues / live solar score / walking estimate
             </p>
             <div className="result-list">
               {results.map((venue, index) => (
