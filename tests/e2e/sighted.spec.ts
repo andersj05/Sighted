@@ -34,6 +34,9 @@ test("renders an idle 3D Manhattan scene and completes the route flow", async ({
     "data-basemap",
     /network|fallback/,
   );
+  await expect(
+    page.getByRole("button", { name: "Place instrument" }),
+  ).toHaveAttribute("aria-pressed", "true");
   const sceneStatus = page.locator(".scene-status");
   await expect(sceneStatus).toHaveAttribute("data-map-status", "ready");
   await expect
@@ -85,15 +88,35 @@ test("renders an idle 3D Manhattan scene and completes the route flow", async ({
     "World Trade Center",
   );
 
+  await page.getByRole("button", { name: "Place instrument" }).click();
   await page.getByRole("button", { name: /Locate me/i }).click();
   await expect(page.locator(".location-note")).toContainText(
     "Using your current position",
   );
+  await page.getByRole("button", { name: "Place instrument" }).click();
   await page.getByRole("button", { name: /Return to demo origin/i }).click();
   await expect(page.locator(".location-note")).toContainText(
     "Demo start: Greenwich Village",
   );
 
+  await page.getByRole("button", { name: "Form instrument" }).click();
+  await expect(
+    page.getByRole("complementary", { name: "Architecture controls" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Show city massing" }).click();
+  await expect(page.locator("main.experience")).toHaveAttribute(
+    "data-architecture-detail",
+    "massing",
+  );
+  await page
+    .getByRole("button", { name: "Show architectural detail" })
+    .click();
+  await expect(page.locator("main.experience")).toHaveAttribute(
+    "data-architecture-detail",
+    "detail",
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Walk instrument" }).click();
   await page.getByRole("button", { name: "Cocktails" }).click();
   await expect(page.getByRole("button", { name: "Cocktails" })).toHaveAttribute(
     "aria-pressed",
@@ -147,6 +170,7 @@ test("keeps discovery and route controls usable on mobile", async ({
     "ready",
   );
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Walk instrument" }).click();
   await expect(page.getByRole("button", { name: "Dinner" })).toBeVisible();
   await page.getByRole("button", { name: "Coffee" }).click();
   await expect(page.getByRole("button", { name: "Coffee" })).toHaveAttribute(

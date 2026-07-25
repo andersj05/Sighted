@@ -8,7 +8,7 @@ Sighted is a map-first instrument for finding where Manhattan will feel best at 
 
 ### Persistent spatial instruments
 
-1. **Mode rail** — a 56 px vertical rail for Search, Light, Walk, Architecture, and Saved scenes. A mode changes the map lens; it does not open a permanent dashboard.
+1. **Mode rail** — a 64 px vertical rail for Place, Walk, Light, and Architecture. A mode changes the map lens; it does not open a permanent dashboard. Saved scenes remain a planned instrument.
 2. **Place command** — an on-demand command sheet for landmark search and locating the user. It closes after the origin is set.
 3. **Solar orbit** — a bottom-edge light ribbon. Dragging its solar handle changes time continuously; preset markers expose dawn, high sun, golden hour, sunset, and now.
 4. **Context inspector** — a compact right-edge sheet used for either a selected building or ranked places. It is closed by default and supports collapsed, peek, and full states.
@@ -97,12 +97,35 @@ NYC Planning publishes an older hybrid LOD 1/2 CityGML model derived from 2014 a
 | Figma concept | Production concept |
 | --- | --- |
 | Mode Rail | `ExperienceModeRail` |
-| Place Command | `PlaceCommand` |
+| Place Command / Walk Sheet | `DiscoveryControls` |
 | Solar Orbit | `SolarOrbit` |
-| Context Inspector | `ContextInspector` |
+| Context Inspector | `BuildingInspector` + ranked results |
 | Route Thread | MapLibre route layers |
 | Architecture Scan | building feature-state + inspector |
 | Sighted / Primitives | raw CSS values |
 | Sighted / Semantic | public CSS custom properties |
 | Sighted / Dimensions | spacing and control geometry |
+
+## Current implementation
+
+- Place and Walk are separate, keyboard-addressable instruments. Selecting an
+  origin advances the flow to Walk instead of leaving a permanent search panel.
+- Light is controlled by a world-space solar orbit. Its accessible range input
+  remains keyboard operable while the visible thumb travels along the day arc.
+- Architecture switches MapLibre tier and facade layers between Massing and
+  Detail modes. Selecting a rendered building opens a source-honest inspector.
+- IBM Plex Sans Condensed, IBM Plex Sans, and IBM Plex Mono are bundled locally
+  and match the Figma typography foundation without a third-party font request.
+- The MapLibre container is explicitly pinned to the viewport to prevent its
+  stylesheet from restoring the canvas to the browser-default 300 px height.
+- Desktop uses a right-edge inspector; mobile uses a compact sheet above the
+  solar ribbon and bottom instrument dock so the map remains continuously visible.
+
+## Next feature sequence
+
+1. Add a three-detent mobile inspector with focus restoration between states.
+2. Turn Walk Weave into Fastest, Sunniest, and Shadiest route alternatives.
+3. Add direct-sun-window overlays for outdoor venues and selected facades.
+4. Add scene bookmarks for origin, time, atmosphere, camera, and route comparison.
+5. Ingest curated, provenance-reviewed LOD 2 landmark geometry for iconic buildings.
 
