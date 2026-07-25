@@ -26,6 +26,10 @@ test("renders an idle 3D Manhattan scene and completes the route flow", async ({
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("/");
+  await expect(page.locator("main.experience")).toHaveAttribute(
+    "data-sun-mode",
+    "world-space",
+  );
   const sceneStatus = page.locator(".scene-status");
   await expect(sceneStatus).toHaveAttribute("data-map-status", "ready");
   await expect

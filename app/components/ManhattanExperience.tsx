@@ -45,6 +45,7 @@ import {
   getManhattanMinutesNow,
   getSolarPosition,
 } from "../lib/solar";
+import { WorldSunLayer } from "../lib/world-sun";
 import { DiscoveryControls } from "./DiscoveryControls";
 
 type DataManifest = {
@@ -291,6 +292,7 @@ export function ManhattanExperience() {
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const destinationMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const worldSunRef = useRef<WorldSunLayer | null>(null);
   const originRef = useRef<Origin>(DEFAULT_ORIGIN);
   const shadowRefreshRef = useRef<() => void>(() => undefined);
   const [origin, setOrigin] = useState<Origin>(DEFAULT_ORIGIN);
@@ -323,16 +325,6 @@ export function ManhattanExperience() {
     () => getLightPalette(solar.elevation),
     [solar.elevation],
   );
-  const sunPosition = useMemo(() => {
-    const radians = (solar.azimuth * Math.PI) / 180;
-    const elevation = Math.max(0, Math.min(70, solar.elevation));
-    return {
-      x: Math.max(34, Math.min(90, 50 + Math.sin(radians) * 38)),
-      y: 73 - (elevation / 70) * 61,
-      visible: solar.elevation > -5,
-    };
-  }, [solar.azimuth, solar.elevation]);
-
   const updateOrigin = useCallback((next: Origin, message: string) => {
     originRef.current = next;
     setOrigin(next);
@@ -532,6 +524,10 @@ export function ManhattanExperience() {
         },
       });
 
+      const worldSun = new WorldSunLayer();
+      worldSunRef.current = worldSun;
+      map.addLayer(worldSun);
+
       map.addSource("walking-route", {
         type: "geojson",
         data: EMPTY_FEATURES,
@@ -619,6 +615,7 @@ export function ManhattanExperience() {
       markerRef.current = null;
       destinationMarkerRef.current?.remove();
       destinationMarkerRef.current = null;
+      worldSunRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -637,6 +634,11 @@ export function ManhattanExperience() {
         Math.max(10, Math.min(90, 90 - solar.elevation)),
       ],
     });
+    worldSunRef.current?.setSolarPosition(
+      solar.azimuth,
+      solar.elevation,
+      palette.light,
+    );
     map.setPaintProperty(
       "manhattan-buildings-3d",
       "fill-extrusion-color",
@@ -800,16 +802,13 @@ export function ManhattanExperience() {
     "--sky": palette.sky,
     "--water": palette.water,
     "--solar": palette.light,
-    "--sun-x": `${sunPosition.x}%`,
-    "--sun-y": `${sunPosition.y}%`,
-    "--sun-visible": sunPosition.visible ? 1 : 0,
-    "--ray-angle": `${solar.azimuth - 180}deg`,
   } as React.CSSProperties;
 
   return (
     <main
       className={showResults ? "experience results-open" : "experience"}
       style={experienceStyle}
+      data-sun-mode="world-space"
     >
       <section className="map-stage" aria-label="Interactive 3D map of Manhattan">
         <div
@@ -817,12 +816,6 @@ export function ManhattanExperience() {
           className="map-canvas"
           data-testid="manhattan-map"
         />
-        <div className="atmosphere-layer" aria-hidden="true">
-          <div className="sun-rays" />
-          <div className="visible-sun">
-            <span />
-          </div>
-        </div>
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="topbar">

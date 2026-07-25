@@ -113,8 +113,7 @@ a:focus-visible {
   height: 100%;
 }
 
-.map-vignette,
-.atmosphere-layer {
+.map-vignette {
   position: absolute;
   z-index: 2;
   inset: 0;
@@ -126,96 +125,6 @@ a:focus-visible {
     linear-gradient(90deg, rgba(4, 7, 8, 0.44), transparent 30%),
     linear-gradient(0deg, rgba(4, 6, 7, 0.5), transparent 27%),
     linear-gradient(180deg, rgba(4, 7, 8, 0.3), transparent 20%);
-}
-
-.atmosphere-layer {
-  z-index: 3;
-  overflow: hidden;
-  mix-blend-mode: screen;
-}
-
-.visible-sun {
-  position: absolute;
-  left: var(--sun-x);
-  top: var(--sun-y);
-  width: 58px;
-  height: 58px;
-  display: grid;
-  place-items: center;
-  opacity: var(--sun-visible);
-  transform: translate(-50%, -50%);
-  transition:
-    left 480ms linear,
-    top 480ms linear,
-    opacity 400ms ease;
-}
-
-.visible-sun::before,
-.visible-sun::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-}
-
-.visible-sun::before {
-  inset: -24px;
-  border: 1px solid color-mix(in srgb, var(--solar) 24%, transparent);
-  box-shadow:
-    0 0 54px color-mix(in srgb, var(--solar) 34%, transparent),
-    inset 0 0 24px color-mix(in srgb, var(--solar) 20%, transparent);
-  animation: sun-breathe 4.8s ease-in-out infinite;
-}
-
-.visible-sun::after {
-  inset: 12px;
-  background: var(--solar);
-  box-shadow:
-    0 0 14px var(--solar),
-    0 0 34px color-mix(in srgb, var(--solar) 58%, transparent);
-}
-
-.visible-sun span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #fffdf2;
-  z-index: 1;
-}
-
-.sun-rays {
-  position: absolute;
-  left: var(--sun-x);
-  top: var(--sun-y);
-  width: 94vw;
-  height: 54vh;
-  opacity: calc(var(--sun-visible) * 0.34);
-  transform-origin: 0 0;
-  transform: rotate(var(--ray-angle));
-  background: repeating-conic-gradient(
-    from 82deg at 0 0,
-    color-mix(in srgb, var(--solar) 28%, transparent) 0deg 1.4deg,
-    transparent 1.4deg 6deg
-  );
-  filter: blur(8px);
-  transition:
-    left 480ms linear,
-    top 480ms linear,
-    opacity 400ms ease,
-    transform 480ms linear;
-  -webkit-mask-image: linear-gradient(90deg, #000, transparent 82%);
-  mask-image: linear-gradient(90deg, #000, transparent 82%);
-}
-
-@keyframes sun-breathe {
-  0%,
-  100% {
-    transform: scale(0.93);
-    opacity: 0.66;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
 }
 
 .topbar {
@@ -1334,10 +1243,6 @@ a:focus-visible {
     display: none;
   }
 
-  .visible-sun {
-    width: 44px;
-    height: 44px;
-  }
 }
 
 @media (max-height: 690px) and (min-width: 821px) {

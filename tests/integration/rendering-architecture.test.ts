@@ -6,14 +6,19 @@ const componentPath = resolve(
   process.cwd(),
   "app/components/ManhattanExperience.tsx",
 );
+const worldSunPath = resolve(process.cwd(), "app/lib/world-sun.ts");
 const landPath = resolve(process.cwd(), "public/data/manhattan-land.geojson");
 
 describe("demand-driven rendering architecture", () => {
-  it("does not use a permanent repaint loop or a second 3D renderer", async () => {
+  it("uses one demand-driven map renderer without a permanent repaint loop", async () => {
     const source = await readFile(componentPath, "utf8");
+    const worldSun = await readFile(worldSunPath, "utf8");
 
     expect(source).not.toContain("triggerRepaint");
-    expect(source).not.toContain('from "three"');
+    expect(worldSun).toContain("renderingMode = \"3d\"");
+    expect(worldSun).toContain("this.map?.triggerRepaint()");
+    expect(worldSun).not.toContain("requestAnimationFrame");
+    expect(worldSun.match(/triggerRepaint/g)).toHaveLength(1);
     expect(source).not.toContain("requestAnimationFrame(measure");
     expect(source.match(/id: "viewport-building-shadows"/g)).toHaveLength(1);
   });
