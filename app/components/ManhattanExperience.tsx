@@ -22,6 +22,7 @@ import type {
   GeoJSONSource,
   Map as MapLibreMap,
   MapMouseEvent,
+  StyleSpecification,
 } from "maplibre-gl";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -32,11 +33,11 @@ import {
   type Landmark,
   type RankedVenue,
 } from "../lib/discovery";
+import { loadBasemapStyle, type BasemapResult } from "../lib/basemap";
 import {
   DEFAULT_ORIGIN,
   INITIAL_VIEW,
   isInsideManhattan,
-  LOCAL_MAP_STYLE,
   MANHATTAN_BOUNDS,
   type Origin,
 } from "../lib/map-config";
@@ -304,6 +305,7 @@ export function ManhattanExperience() {
   });
   const [manifest, setManifest] = useState<DataManifest | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [basemap, setBasemap] = useState<BasemapResult | null>(null);
   const [visibleBuildingCount, setVisibleBuildingCount] = useState(0);
   const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "error">(
     "loading",
@@ -347,7 +349,17 @@ export function ManhattanExperience() {
   }, []);
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+    let active = true;
+    loadBasemapStyle().then((result) => {
+      if (active) setBasemap(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current || !basemap) return;
     let disposed = false;
     let countTimer = 0;
     setMapReady(false);
@@ -359,7 +371,7 @@ export function ManhattanExperience() {
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: LOCAL_MAP_STYLE,
+      style: basemap.style as StyleSpecification,
       center: INITIAL_VIEW.center,
       zoom: INITIAL_VIEW.zoom,
       pitch: INITIAL_VIEW.pitch,
@@ -406,6 +418,15 @@ export function ManhattanExperience() {
     };
 
     map.on("load", () => {
+      const styleLayers = map.getStyle().layers ?? [];
+      const firstLabelLayerId = styleLayers.find(
+        (layer) => layer.type === "symbol",
+      )?.id;
+      const firstRoadLayerId = styleLayers.find(
+        (layer) =>
+          layer.type === "line" &&
+          /(road|street|transport|path|rail)/i.test(layer.id),
+      )?.id;
       const buildingTileRoot = new URL(
         "/data/manhattan-buildings/",
         window.location.origin,
@@ -415,73 +436,88 @@ export function ManhattanExperience() {
         type: "geojson",
         data: "/data/manhattan-land.geojson",
       });
-      map.addLayer({
-        id: "manhattan-ground",
-        type: "fill",
-        source: "manhattan-land",
-        paint: {
-          "fill-color": INITIAL_PALETTE.land,
-          "fill-opacity": 1,
+      map.addLayer(
+        {
+          id: "manhattan-ground",
+          type: "fill",
+          source: "manhattan-land",
+          paint: {
+            "fill-color": INITIAL_PALETTE.land,
+            "fill-opacity": basemap.mode === "network" ? 0.18 : 1,
+          },
         },
-      });
-      map.addLayer({
-        id: "manhattan-shoreline-glow",
-        type: "line",
-        source: "manhattan-land",
-        paint: {
-          "line-color": INITIAL_PALETTE.landEdge,
-          "line-opacity": 0.54,
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            0.6,
-            16,
-            2,
-          ],
-          "line-blur": 0.8,
+        firstRoadLayerId ?? firstLabelLayerId,
+      );
+      map.addLayer(
+        {
+          id: "manhattan-shoreline-glow",
+          type: "line",
+          source: "manhattan-land",
+          paint: {
+            "line-color": INITIAL_PALETTE.landEdge,
+            "line-opacity": 0.54,
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              11,
+              0.6,
+              16,
+              2,
+            ],
+            "line-blur": 0.8,
+          },
         },
-      });
+        firstLabelLayerId,
+      );
 
       map.addSource("walking-zone", {
         type: "geojson",
         data: createWalkZone(DEFAULT_ORIGIN, 15),
       });
-      map.addLayer({
-        id: "walking-zone-fill",
-        type: "fill",
-        source: "walking-zone",
-        paint: {
-          "fill-color": "#f3c474",
-          "fill-opacity": 0.055,
+      map.addLayer(
+        {
+          id: "walking-zone-fill",
+          type: "fill",
+          source: "walking-zone",
+          paint: {
+            "fill-color": "#f3c474",
+            "fill-opacity": 0.055,
+          },
         },
-      });
-      map.addLayer({
-        id: "walking-zone-edge",
-        type: "line",
-        source: "walking-zone",
-        paint: {
-          "line-color": "#f3c474",
-          "line-opacity": 0.45,
-          "line-width": 1,
-          "line-dasharray": [2, 3],
+        firstLabelLayerId,
+      );
+      map.addLayer(
+        {
+          id: "walking-zone-edge",
+          type: "line",
+          source: "walking-zone",
+          paint: {
+            "line-color": "#f3c474",
+            "line-opacity": 0.45,
+            "line-width": 1,
+            "line-dasharray": [2, 3],
+          },
         },
-      });
+        firstLabelLayerId,
+      );
 
       map.addSource("building-shadows", {
         type: "geojson",
         data: EMPTY_FEATURES,
       });
-      map.addLayer({
-        id: "viewport-building-shadows",
-        type: "fill",
-        source: "building-shadows",
-        paint: {
-          "fill-color": INITIAL_PALETTE.shadow,
-          "fill-opacity": 0.38,
+      map.addLayer(
+        {
+          id: "viewport-building-shadows",
+          type: "fill",
+          source: "building-shadows",
+          paint: {
+            "fill-color": INITIAL_PALETTE.shadow,
+            "fill-opacity": 0.38,
+          },
         },
-      });
+        firstLabelLayerId,
+      );
 
       map.addSource("nyc-buildings", {
         type: "vector",
@@ -492,84 +528,96 @@ export function ManhattanExperience() {
         attribution:
           "NYC OTI Building Footprints · NYC Planning Borough Boundaries",
       });
-      map.addLayer({
-        id: "manhattan-building-footprints",
-        type: "fill",
-        source: "nyc-buildings",
-        "source-layer": "buildings",
-        minzoom: 11.4,
-        maxzoom: 13.1,
-        paint: {
-          "fill-color": INITIAL_PALETTE.buildingTop,
-          "fill-opacity": 0.72,
-          "fill-outline-color": "rgba(255,255,255,0.08)",
+      map.addLayer(
+        {
+          id: "manhattan-building-footprints",
+          type: "fill",
+          source: "nyc-buildings",
+          "source-layer": "buildings",
+          minzoom: 11.4,
+          maxzoom: 13.1,
+          paint: {
+            "fill-color": INITIAL_PALETTE.buildingTop,
+            "fill-opacity": 0.72,
+            "fill-outline-color": "rgba(255,255,255,0.08)",
+          },
         },
-      });
-      map.addLayer({
-        id: "manhattan-buildings-3d",
-        type: "fill-extrusion",
-        source: "nyc-buildings",
-        "source-layer": "buildings",
-        minzoom: 12.6,
-        paint: {
-          "fill-extrusion-height": [
-            "*",
-            ["coalesce", ["get", "height_ft"], 24],
-            0.3048,
-          ],
-          "fill-extrusion-base": 0,
-          "fill-extrusion-color": INITIAL_PALETTE.building,
-          "fill-extrusion-opacity": 0.96,
-          "fill-extrusion-vertical-gradient": true,
+        firstRoadLayerId ?? firstLabelLayerId,
+      );
+      map.addLayer(
+        {
+          id: "manhattan-buildings-3d",
+          type: "fill-extrusion",
+          source: "nyc-buildings",
+          "source-layer": "buildings",
+          minzoom: 12.6,
+          paint: {
+            "fill-extrusion-height": [
+              "*",
+              ["coalesce", ["get", "height_ft"], 24],
+              0.3048,
+            ],
+            "fill-extrusion-base": 0,
+            "fill-extrusion-color": INITIAL_PALETTE.building,
+            "fill-extrusion-opacity": 0.96,
+            "fill-extrusion-vertical-gradient": true,
+          },
         },
-      });
+        firstLabelLayerId,
+      );
 
       const worldSun = new WorldSunLayer();
       worldSunRef.current = worldSun;
-      map.addLayer(worldSun);
+      map.addLayer(worldSun, firstLabelLayerId);
 
       map.addSource("walking-route", {
         type: "geojson",
         data: EMPTY_FEATURES,
         lineMetrics: true,
       });
-      map.addLayer({
-        id: "walking-route-casing",
-        type: "line",
-        source: "walking-route",
-        layout: {
-          "line-cap": "round",
-          "line-join": "round",
+      map.addLayer(
+        {
+          id: "walking-route-casing",
+          type: "line",
+          source: "walking-route",
+          layout: {
+            "line-cap": "round",
+            "line-join": "round",
+          },
+          paint: {
+            "line-color": "rgba(5,8,9,0.86)",
+            "line-width": 10,
+            "line-blur": 2,
+          },
         },
-        paint: {
-          "line-color": "rgba(5,8,9,0.86)",
-          "line-width": 10,
-          "line-blur": 2,
+        firstLabelLayerId,
+      );
+      map.addLayer(
+        {
+          id: "walking-route-line",
+          type: "line",
+          source: "walking-route",
+          layout: {
+            "line-cap": "round",
+            "line-join": "round",
+          },
+          paint: {
+            "line-gradient": [
+              "interpolate",
+              ["linear"],
+              ["line-progress"],
+              0,
+              "#fff2c6",
+              0.55,
+              "#ffc867",
+              1,
+              "#ff8659",
+            ],
+            "line-width": 4,
+          },
         },
-      });
-      map.addLayer({
-        id: "walking-route-line",
-        type: "line",
-        source: "walking-route",
-        layout: {
-          "line-cap": "round",
-          "line-join": "round",
-        },
-        paint: {
-          "line-gradient": [
-            "interpolate",
-            ["linear"],
-            ["line-progress"],
-            0,
-            "#fff2c6",
-            0.55,
-            "#ffc867",
-            1,
-            "#ff8659",
-          ],
-          "line-width": 4,
-        },
-      });
+        firstLabelLayerId,
+      );
 
       setMapReady(true);
       updateVisibleCount();
@@ -619,7 +667,7 @@ export function ManhattanExperience() {
       map.remove();
       mapRef.current = null;
     };
-  }, [updateOrigin]);
+  }, [basemap, updateOrigin]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -809,6 +857,7 @@ export function ManhattanExperience() {
       className={showResults ? "experience results-open" : "experience"}
       style={experienceStyle}
       data-sun-mode="world-space"
+      data-basemap={basemap?.mode ?? "loading"}
     >
       <section className="map-stage" aria-label="Interactive 3D map of Manhattan">
         <div
