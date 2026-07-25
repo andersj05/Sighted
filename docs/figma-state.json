@@ -1,0 +1,64 @@
+{
+  "runId": "sighted-architectural-ux-2026-07-25",
+  "fileKey": "WlxtbN0RAtaM0yJzjzYwOI",
+  "fileUrl": "https://www.figma.com/design/WlxtbN0RAtaM0yJzjzYwOI",
+  "phase": "phase1-foundations",
+  "step": "P1.d",
+  "sourceBranch": "feat/architectural-ux-system",
+  "entities": {
+    "collections": {
+      "Sighted / Primitives": "VariableCollectionId:3:2",
+      "Sighted / Semantic": "VariableCollectionId:3:3",
+      "Sighted / Dimensions": "VariableCollectionId:3:4",
+      "Sighted / Typography": "VariableCollectionId:3:5"
+    },
+    "variables": {
+      "primitiveCount": 14,
+      "semanticCount": 13,
+      "dimensionCount": 14,
+      "typographyCount": 13,
+      "totalCount": 54
+    },
+    "styles": {
+      "Sighted / Display / Spatial": "S:5f02660be345e99a9af9019ffc71725b6eb66fa5,",
+      "Sighted / Title / Panel": "S:d510277e2ef8b7ba77319d07e302c30d790ee432,",
+      "Sighted / Heading / Section": "S:11a85a825e1bc6f533ef7d574c9ba1495eea9af0,",
+      "Sighted / Body / Default": "S:21aa6412f1f4a00be6af2c6792d41b3549ba022a,",
+      "Sighted / Control / Default": "S:07b22673b9f522725fa8dbf7f05db5f2c3abc313,",
+      "Sighted / Data / Default": "S:0ac62be5605dc3ea89cb5978f57870f4ebf6e4ad,",
+      "Sighted / Label / Upper": "S:19d30caa91df2066c1c98d25fffb7fbca550f3c7,",
+      "Sighted / Caption / Default": "S:c2809aa8138ed91a735266f06bf0ddcb3cb48268,"
+    },
+    "pages": {
+      "Page 1": "0:1"
+    },
+    "components": {},
+    "screens": {}
+  },
+  "pendingValidations": [
+    "foundations:variables",
+    "foundations:aliases",
+    "foundations:styles",
+    "foundations:effects"
+  ],
+  "completedSteps": [
+    "P0.a",
+    "P0.b",
+    "P0.c",
+    "P0.d",
+    "P0.e",
+    "P0.f",
+    "P1.a",
+    "P1.b",
+    "P1.c"
+  ],
+  "notes": [
+    "No Code Connect files exist in the repository.",
+    "The target Figma file was blank at discovery.",
+    "Material 3 and Simple Design System were rejected because their rounded component language conflicts with the Sighted direction.",
+    "Automated local-app capture was blocked by the external-data guard and was not retried.",
+    "IBM Plex Sans Condensed, IBM Plex Sans, and IBM Plex Mono are the locked typography families.",
+    "Four collections, 54 variables, and eight text styles were created successfully.",
+    "The first effect-style write returned INVALID_ARGUMENT. Subsequent read-only Figma execution calls returned the same error while whoami remained healthy, so connector calls were paused according to the recovery protocol."
+  ]
+}
