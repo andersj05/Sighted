@@ -1,0 +1,108 @@
+# Sighted Architectural Light Atlas
+
+## Product intent
+
+Sighted is a map-first instrument for finding where Manhattan will feel best at a given moment. The interface should behave like a quiet spatial tool, not a dashboard placed over a map.
+
+## Experience architecture
+
+### Persistent spatial instruments
+
+1. **Mode rail** — a 56 px vertical rail for Search, Light, Walk, Architecture, and Saved scenes. A mode changes the map lens; it does not open a permanent dashboard.
+2. **Place command** — an on-demand command sheet for landmark search and locating the user. It closes after the origin is set.
+3. **Solar orbit** — a bottom-edge light ribbon. Dragging its solar handle changes time continuously; preset markers expose dawn, high sun, golden hour, sunset, and now.
+4. **Context inspector** — a compact right-edge sheet used for either a selected building or ranked places. It is closed by default and supports collapsed, peek, and full states.
+
+### Novel controls
+
+- **Solar orbit:** time and sun direction become one spatial control. The handle travels along the day arc instead of a generic range track.
+- **Light lens:** a map mode that reveals sun-facing façades, shadow corridors, and the remaining direct-sun window around the selected point.
+- **Walk weave:** route alternatives are shown as Fastest, Sunniest, and Shadiest threads, with segment-level exposure rather than one undifferentiated line.
+- **Architecture scan:** hovering or selecting a building opens a thin vertical section showing era, estimated floor cadence, roofline class, height, and sunlight direction.
+- **Scene bookmarks:** a saved scene combines origin, time, atmosphere, walk range, camera, and selected route so the user can compare moments rather than only places.
+
+## Responsive behavior
+
+### Desktop
+
+- Map occupies the full viewport.
+- Mode rail consumes 56 px.
+- Context sheets use at most 336 px and exist only while relevant.
+- Solar orbit occupies 72 px collapsed and 132 px while actively manipulated.
+- Search opens as a 420 px command sheet anchored to the rail.
+
+### Mobile
+
+- Bottom mode dock replaces the left rail.
+- Context inspector becomes a three-detent sheet: 96 px peek, 42 svh browse, 78 svh detail.
+- Solar orbit becomes a thumb-reachable arc above the mode dock.
+- The map remains visible behind every sheet and retains at least 42% of viewport height.
+
+## Motion contract
+
+- Micro feedback: 120–160 ms.
+- Sheet and inspector transitions: 240–320 ms using `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Time-of-day palette interpolation: 420 ms.
+- Camera motion: 650–900 ms, never triggered by hover.
+- Layout and camera transitions are sequenced so they do not compete.
+- Every transform has a reduced-motion path with zero spatial travel.
+
+## Architectural rendering contract
+
+### LOD 0 — borough view
+
+- Official footprint and roof-height massing.
+- One extrusion draw path.
+- Labels and streets remain legible.
+
+### LOD 1 — neighborhood view
+
+- Construction-era and height-class material expression.
+- Real ground elevation is used as the extrusion base.
+- Roofline class and floor cadence are encoded in vector-tile properties.
+- Rooftop/crown detail is enabled only above the neighborhood zoom threshold.
+
+### LOD 2 — close range
+
+- Procedural setback/crown tiers for eligible tall footprints.
+- Façade cadence appears as restrained horizontal floor bands or patterns.
+- Selected buildings gain an outline and architecture metadata.
+- Work is capped to visible/selected geometry; no permanent render loop is allowed.
+
+### Future LOD 2 truth path
+
+NYC Planning publishes an older hybrid LOD 1/2 CityGML model derived from 2014 aerial imagery. Approximately 100 iconic buildings were captured at LOD 2. That dataset is suitable for a curated iconic-building pipeline after conversion and licensing/provenance review, but it must not be presented as a current citywide model.
+
+## Performance budgets
+
+- No additional continuously animating WebGL renderer.
+- Demand-driven map repainting only.
+- Maximum device pixel ratio: 1.5.
+- Architectural detail begins at zoom 15 and remains data-driven.
+- No more than three additional extrusion/facade layers.
+- Main application chunk remains under 650 KB.
+- Map interaction target: 50–60 FPS on a current mid-range laptop and at least 30 FPS on a current mid-range phone.
+
+## Accessibility
+
+- 44 × 44 px minimum touch targets.
+- All map-only meanings have text equivalents in sheets.
+- Visible keyboard focus is never clipped by map overlays.
+- Solar orbit supports arrow keys and announces Manhattan time.
+- Sheet detents preserve logical focus and use `aria-expanded`.
+- Color is not the sole indication of route or light quality.
+
+## Figma/code mapping
+
+| Figma concept | Production concept |
+| --- | --- |
+| Mode Rail | `ExperienceModeRail` |
+| Place Command | `PlaceCommand` |
+| Solar Orbit | `SolarOrbit` |
+| Context Inspector | `ContextInspector` |
+| Route Thread | MapLibre route layers |
+| Architecture Scan | building feature-state + inspector |
+| Sighted / Primitives | raw CSS values |
+| Sighted / Semantic | public CSS custom properties |
+| Sighted / Dimensions | spacing and control geometry |
+
