@@ -28,6 +28,13 @@ tests, vector-tile decoding checks, production server smoke tests, and desktop
 plus mobile Playwright flows. Coverage thresholds are enforced with
 `npm run test:coverage`.
 
+GitHub Actions runs linting, type-checking, thresholded coverage, a production
+build, rendered-HTML smoke tests, desktop/mobile browser flows, a high-severity
+production dependency audit, and CodeQL analysis. Browser jobs regenerate and
+cache the official NYC building tiles, so CI validates a clean checkout rather
+than relying on local generated data. Dependabot maintains both npm packages and
+workflow actions.
+
 Development follows `main` → `dev` → `feat/*` branches with Conventional Commit
 messages. Feature branches merge into `dev` only after every quality gate passes.
 
