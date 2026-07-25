@@ -14,7 +14,7 @@
     "test:integration": "vitest run tests/integration",
     "test:coverage": "vitest run --coverage",
     "test:smoke": "node --test tests/rendered-html.test.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/run-playwright.mjs",
     "test:all": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:smoke && npm run test:e2e",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
