@@ -2,28 +2,32 @@
 
 import {
   ArrowUpRight,
+  Clock3,
+  Footprints,
+  Info,
+  Layers3,
   MapPin,
-  Sparkles,
+  Pause,
+  Play,
+  Route,
   Sun,
   X,
 } from "lucide-react";
-import {
-  type CustomLayerInterface,
-  type Map as MapLibreMap,
-  type MapMouseEvent,
-  MercatorCoordinate,
+import type {
+  Feature,
+  FeatureCollection,
+  Polygon,
+} from "geojson";
+import type {
+  GeoJSONSource,
+  Map as MapLibreMap,
+  MapMouseEvent,
 } from "maplibre-gl";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
 import {
-  formatManhattanTime,
-  getManhattanMinutesNow,
-  getSolarPosition,
-} from "../lib/solar";
-import { DiscoveryControls } from "./DiscoveryControls";
-import {
+  buildWalkingRoute,
   rankVenues,
   type Landmark,
   type RankedVenue,
@@ -36,6 +40,12 @@ import {
   MANHATTAN_BOUNDS,
   type Origin,
 } from "../lib/map-config";
+import {
+  formatManhattanTime,
+  getManhattanMinutesNow,
+  getSolarPosition,
+} from "../lib/solar";
+import { DiscoveryControls } from "./DiscoveryControls";
 
 type DataManifest = {
   featureCount: number;
@@ -44,93 +54,251 @@ type DataManifest = {
   generatedAt: string;
 };
 
+type LightPalette = {
+  building: string;
+  buildingTop: string;
+  land: string;
+  landEdge: string;
+  light: string;
+  shadow: string;
+  sky: string;
+  water: string;
+};
+
+type ScenePreset = {
+  label: string;
+  minutes: number;
+};
+
+const EMPTY_FEATURES: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+
+const SCENE_PRESETS: ScenePreset[] = [
+  { label: "Morning", minutes: 480 },
+  { label: "High sun", minutes: 780 },
+  { label: "Golden", minutes: 1140 },
+];
+
 const formatCount = (value: number) =>
   new Intl.NumberFormat("en-US", { notation: "compact" }).format(value);
 
-const getLightPalette = (elevation: number) => {
-  if (elevation <= -6) {
-    return { building: "#253047", top: "#303c56", shadow: "#020713", sky: "#050812" };
+const getLightPalette = (elevation: number): LightPalette => {
+  if (elevation <= -5) {
+    return {
+      building: "#222b38",
+      buildingTop: "#354154",
+      land: "#101821",
+      landEdge: "#314052",
+      light: "#7190c7",
+      shadow: "#02050a",
+      sky: "#05080d",
+      water: "#070d14",
+    };
   }
-  if (elevation <= 6) {
-    return { building: "#c9855f", top: "#ffbe7a", shadow: "#070914", sky: "#171329" };
+  if (elevation <= 7) {
+    return {
+      building: "#9d654d",
+      buildingTop: "#efaa70",
+      land: "#27211f",
+      landEdge: "#aa6d4e",
+      light: "#ffad68",
+      shadow: "#08070a",
+      sky: "#17131a",
+      water: "#0d1119",
+    };
   }
-  if (elevation <= 22) {
-    return { building: "#d9a16e", top: "#ffd596", shadow: "#111525", sky: "#17233a" };
+  if (elevation <= 24) {
+    return {
+      building: "#a9815e",
+      buildingTop: "#e6bd82",
+      land: "#242723",
+      landEdge: "#9a8765",
+      light: "#ffd08a",
+      shadow: "#0a0c0d",
+      sky: "#121b20",
+      water: "#0a141a",
+    };
   }
-  return { building: "#aeb7b6", top: "#e7dfc7", shadow: "#16202c", sky: "#12202a" };
+  return {
+    building: "#89918b",
+    buildingTop: "#d8d2be",
+    land: "#202724",
+    landEdge: "#708078",
+    light: "#fff0c3",
+    shadow: "#0d1111",
+    sky: "#101c21",
+    water: "#09151b",
+  };
 };
 
-const createSelectionLayer = (
-  map: MapLibreMap,
-  originRef: React.MutableRefObject<Origin>,
-): CustomLayerInterface => {
-  let camera: THREE.Camera;
-  let scene: THREE.Scene;
-  let renderer: THREE.WebGLRenderer;
-  let halo: THREE.Mesh;
+const INITIAL_PALETTE = getLightPalette(20);
+
+const createOriginMarker = () => {
+  const marker = document.createElement("div");
+  marker.className = "origin-marker";
+  marker.setAttribute("aria-hidden", "true");
+  marker.innerHTML = "<span></span><i></i>";
+  return marker;
+};
+
+const createDestinationMarker = () => {
+  const marker = document.createElement("div");
+  marker.className = "destination-marker";
+  marker.setAttribute("aria-hidden", "true");
+  marker.innerHTML = "<span></span>";
+  return marker;
+};
+
+const createWalkZone = (
+  origin: Origin,
+  minutes: number,
+): Feature<Polygon> => {
+  const radiusMeters = minutes * 78;
+  const latitudeRadians = (origin.latitude * Math.PI) / 180;
+  const coordinates: [number, number][] = [];
+
+  for (let index = 0; index <= 56; index += 1) {
+    const angle = (index / 56) * Math.PI * 2;
+    coordinates.push([
+      origin.longitude +
+        (Math.cos(angle) * radiusMeters) /
+          (111_320 * Math.cos(latitudeRadians)),
+      origin.latitude + (Math.sin(angle) * radiusMeters) / 111_320,
+    ]);
+  }
 
   return {
-    id: "sighted-selection-halo",
-    type: "custom",
-    renderingMode: "3d",
-    onAdd(_, gl) {
-      camera = new THREE.Camera();
-      scene = new THREE.Scene();
-      const geometry = new THREE.RingGeometry(18, 26, 64);
-      const material = new THREE.MeshBasicMaterial({
-        color: 0xffc566,
-        transparent: true,
-        opacity: 0.88,
-        side: THREE.DoubleSide,
-        depthTest: false,
-      });
-      halo = new THREE.Mesh(geometry, material);
-      halo.rotation.x = Math.PI / 2;
-      scene.add(halo);
-      renderer = new THREE.WebGLRenderer({
-        canvas: map.getCanvas(),
-        context: gl,
-        antialias: true,
-      });
-      renderer.autoClear = false;
-    },
-    render(_gl, options) {
-      const origin = MercatorCoordinate.fromLngLat(
-        [originRef.current.longitude, originRef.current.latitude],
-        1,
-      );
-      const mercatorScale = origin.meterInMercatorCoordinateUnits();
-      const model = new THREE.Matrix4()
-        .makeTranslation(origin.x, origin.y, origin.z)
-        .scale(new THREE.Vector3(mercatorScale, -mercatorScale, mercatorScale));
-      const projection = new THREE.Matrix4().fromArray(
-        options.modelViewProjectionMatrix as unknown as number[],
-      );
-      camera.projectionMatrix = projection.multiply(model);
-      halo.scale.setScalar(1 + Math.sin(performance.now() / 430) * 0.12);
-      renderer.resetState();
-      renderer.render(scene, camera);
-      map.triggerRepaint();
-    },
-    onRemove() {
-      renderer?.dispose();
-      halo?.geometry.dispose();
-      (halo?.material as THREE.Material | undefined)?.dispose();
-    },
+    type: "Feature",
+    properties: { minutes },
+    geometry: { type: "Polygon", coordinates: [coordinates] },
   };
+};
+
+const convexHull = (points: [number, number][]) => {
+  const unique = [...new Map(points.map((point) => [point.join(","), point])).values()]
+    .sort((left, right) => left[0] - right[0] || left[1] - right[1]);
+  if (unique.length < 3) return unique;
+  const cross = (
+    origin: [number, number],
+    left: [number, number],
+    right: [number, number],
+  ) =>
+    (left[0] - origin[0]) * (right[1] - origin[1]) -
+    (left[1] - origin[1]) * (right[0] - origin[0]);
+  const lower: [number, number][] = [];
+  const upper: [number, number][] = [];
+
+  for (const point of unique) {
+    while (
+      lower.length >= 2 &&
+      cross(lower.at(-2)!, lower.at(-1)!, point) <= 0
+    ) {
+      lower.pop();
+    }
+    lower.push(point);
+  }
+  for (const point of unique.toReversed()) {
+    while (
+      upper.length >= 2 &&
+      cross(upper.at(-2)!, upper.at(-1)!, point) <= 0
+    ) {
+      upper.pop();
+    }
+    upper.push(point);
+  }
+  lower.pop();
+  upper.pop();
+  const hull = [...lower, ...upper];
+  hull.push(hull[0]);
+  return hull;
+};
+
+const createViewportShadows = (
+  map: MapLibreMap,
+  solarAzimuth: number,
+  solarElevation: number,
+): FeatureCollection<Polygon> => {
+  if (solarElevation <= 1) return EMPTY_FEATURES as FeatureCollection<Polygon>;
+  const visible = map.queryRenderedFeatures({
+    layers: ["manhattan-buildings-3d"],
+  });
+  const unique = new Map<string, (typeof visible)[number]>();
+
+  for (const feature of visible) {
+    const coordinates = JSON.stringify(feature.geometry).slice(0, 180);
+    const key = String(feature.id ?? `${feature.properties?.height_ft}-${coordinates}`);
+    if (!unique.has(key)) unique.set(key, feature);
+  }
+
+  const selected = [...unique.values()]
+    .sort(
+      (left, right) =>
+        Number(right.properties?.height_ft ?? 0) -
+        Number(left.properties?.height_ft ?? 0),
+    )
+    .slice(0, 140);
+  const bearing = ((solarAzimuth + 180) * Math.PI) / 180;
+  const features: Feature<Polygon>[] = [];
+
+  for (const feature of selected) {
+    const heightMeters = Math.max(7, Number(feature.properties?.height_ft ?? 24) * 0.3048);
+    const distance = Math.min(
+      520,
+      heightMeters /
+        Math.tan((Math.max(3, solarElevation) * Math.PI) / 180),
+    );
+    const polygons =
+      feature.geometry.type === "Polygon"
+        ? [feature.geometry.coordinates]
+        : feature.geometry.type === "MultiPolygon"
+          ? feature.geometry.coordinates
+          : [];
+
+    for (const polygon of polygons) {
+      const ring = polygon[0] as [number, number][];
+      if (!ring || ring.length < 4) continue;
+      const meanLatitude =
+        ring.reduce((sum, coordinate) => sum + coordinate[1], 0) / ring.length;
+      const deltaLongitude =
+        (Math.sin(bearing) * distance) /
+        (111_320 * Math.cos((meanLatitude * Math.PI) / 180));
+      const deltaLatitude = (Math.cos(bearing) * distance) / 111_320;
+      const shifted = ring.map(
+        ([longitude, latitude]) =>
+          [longitude + deltaLongitude, latitude + deltaLatitude] as [
+            number,
+            number,
+          ],
+      );
+      const hull = convexHull([...ring, ...shifted]);
+      if (hull.length >= 4) {
+        features.push({
+          type: "Feature",
+          properties: { heightMeters },
+          geometry: { type: "Polygon", coordinates: [hull] },
+        });
+      }
+    }
+  }
+
+  return { type: "FeatureCollection", features };
 };
 
 export function ManhattanExperience() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
+  const destinationMarkerRef = useRef<maplibregl.Marker | null>(null);
   const originRef = useRef<Origin>(DEFAULT_ORIGIN);
+  const shadowRefreshRef = useRef<() => void>(() => undefined);
   const [origin, setOrigin] = useState<Origin>(DEFAULT_ORIGIN);
   const [selectedIntent, setSelectedIntent] = useState("Dinner");
   const [walkMinutes, setWalkMinutes] = useState(15);
   const [timeMinutes, setTimeMinutes] = useState(() => {
     const now = getManhattanMinutesNow();
-    return now >= 360 && now <= 1260 ? now : 1080;
+    return now >= 360 && now <= 1320 ? now : 1140;
   });
   const [manifest, setManifest] = useState<DataManifest | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -139,12 +307,13 @@ export function ManhattanExperience() {
     "loading",
   );
   const [locationMessage, setLocationMessage] = useState(
-    "Tap the map to move your origin",
+    "Tap anywhere on Manhattan to move your start",
   );
-  const [fps, setFps] = useState(0);
   const [results, setResults] = useState<RankedVenue[]>([]);
+  const [selectedVenue, setSelectedVenue] = useState<RankedVenue | null>(null);
   const [showResults, setShowResults] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   const solar = useMemo(
     () => getSolarPosition(new Date(), timeMinutes),
@@ -154,12 +323,28 @@ export function ManhattanExperience() {
     () => getLightPalette(solar.elevation),
     [solar.elevation],
   );
+  const sunPosition = useMemo(() => {
+    const radians = (solar.azimuth * Math.PI) / 180;
+    const elevation = Math.max(0, Math.min(70, solar.elevation));
+    return {
+      x: Math.max(34, Math.min(90, 50 + Math.sin(radians) * 38)),
+      y: 73 - (elevation / 70) * 61,
+      visible: solar.elevation > -5,
+    };
+  }, [solar.azimuth, solar.elevation]);
 
   const updateOrigin = useCallback((next: Origin, message: string) => {
     originRef.current = next;
     setOrigin(next);
+    setSelectedVenue(null);
     setLocationMessage(message);
     markerRef.current?.setLngLat([next.longitude, next.latitude]);
+    destinationMarkerRef.current?.remove();
+    destinationMarkerRef.current = null;
+    const routeSource = mapRef.current?.getSource("walking-route") as
+      | GeoJSONSource
+      | undefined;
+    routeSource?.setData(EMPTY_FEATURES);
   }, []);
 
   useEffect(() => {
@@ -172,6 +357,7 @@ export function ManhattanExperience() {
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
     let disposed = false;
+    let countTimer = 0;
     setMapReady(false);
     setMapStatus("loading");
     maplibregl.setWorkerUrl(
@@ -186,7 +372,7 @@ export function ManhattanExperience() {
       zoom: INITIAL_VIEW.zoom,
       pitch: INITIAL_VIEW.pitch,
       bearing: INITIAL_VIEW.bearing,
-      minZoom: 10.3,
+      minZoom: 11.4,
       maxZoom: 18,
       maxBounds: [
         [-74.12, 40.62],
@@ -194,6 +380,10 @@ export function ManhattanExperience() {
       ],
       attributionControl: false,
       cooperativeGestures: true,
+      fadeDuration: 0,
+      maxTileCacheSize: 36,
+      pixelRatio: Math.min(window.devicePixelRatio, 1.5),
+      refreshExpiredTiles: false,
     });
     mapRef.current = map;
     map.addControl(
@@ -201,70 +391,134 @@ export function ManhattanExperience() {
       "bottom-right",
     );
     map.addControl(
-      new maplibregl.NavigationControl({ visualizePitch: true }),
+      new maplibregl.NavigationControl({
+        visualizePitch: true,
+        showCompass: true,
+        showZoom: true,
+      }),
       "top-right",
     );
+
+    const updateVisibleCount = () => {
+      window.clearTimeout(countTimer);
+      countTimer = window.setTimeout(() => {
+        if (!map.getLayer("manhattan-buildings-3d")) return;
+        const count = map.queryRenderedFeatures({
+          layers: ["manhattan-buildings-3d"],
+        }).length;
+        if (!disposed) {
+          setVisibleBuildingCount(count);
+          if (count > 0) setMapStatus("ready");
+        }
+      }, 100);
+    };
 
     map.on("load", () => {
       const buildingTileRoot = new URL(
         "/data/manhattan-buildings/",
         window.location.origin,
       ).href;
+
+      map.addSource("manhattan-land", {
+        type: "geojson",
+        data: "/data/manhattan-land.geojson",
+      });
+      map.addLayer({
+        id: "manhattan-ground",
+        type: "fill",
+        source: "manhattan-land",
+        paint: {
+          "fill-color": INITIAL_PALETTE.land,
+          "fill-opacity": 1,
+        },
+      });
+      map.addLayer({
+        id: "manhattan-shoreline-glow",
+        type: "line",
+        source: "manhattan-land",
+        paint: {
+          "line-color": INITIAL_PALETTE.landEdge,
+          "line-opacity": 0.54,
+          "line-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            11,
+            0.6,
+            16,
+            2,
+          ],
+          "line-blur": 0.8,
+        },
+      });
+
+      map.addSource("walking-zone", {
+        type: "geojson",
+        data: createWalkZone(DEFAULT_ORIGIN, 15),
+      });
+      map.addLayer({
+        id: "walking-zone-fill",
+        type: "fill",
+        source: "walking-zone",
+        paint: {
+          "fill-color": "#f3c474",
+          "fill-opacity": 0.055,
+        },
+      });
+      map.addLayer({
+        id: "walking-zone-edge",
+        type: "line",
+        source: "walking-zone",
+        paint: {
+          "line-color": "#f3c474",
+          "line-opacity": 0.45,
+          "line-width": 1,
+          "line-dasharray": [2, 3],
+        },
+      });
+
+      map.addSource("building-shadows", {
+        type: "geojson",
+        data: EMPTY_FEATURES,
+      });
+      map.addLayer({
+        id: "viewport-building-shadows",
+        type: "fill",
+        source: "building-shadows",
+        paint: {
+          "fill-color": INITIAL_PALETTE.shadow,
+          "fill-opacity": 0.38,
+        },
+      });
+
       map.addSource("nyc-buildings", {
         type: "vector",
         tiles: [`${buildingTileRoot}{z}/{x}/{y}.pbf`],
         minzoom: 11,
         maxzoom: 16,
         bounds: MANHATTAN_BOUNDS.flat() as [number, number, number, number],
-        attribution: "NYC OTI Building Footprints",
+        attribution:
+          "NYC OTI Building Footprints · NYC Planning Borough Boundaries",
       });
-
-      for (let index = 7; index >= 1; index -= 1) {
-        map.addLayer({
-          id: `building-shadow-${index}`,
-          type: "fill",
-          source: "nyc-buildings",
-          "source-layer": "buildings",
-          minzoom: 11.6,
-          paint: {
-            "fill-color": "#070b12",
-            "fill-opacity": 0.035 + index * 0.012,
-            "fill-translate-anchor": "map",
-            "fill-translate": [index * 2.2, index * 1.1],
-          },
-        });
-      }
-
       map.addLayer({
         id: "manhattan-building-footprints",
         type: "fill",
         source: "nyc-buildings",
         "source-layer": "buildings",
-        minzoom: 10.3,
-        maxzoom: 12.9,
+        minzoom: 11.4,
+        maxzoom: 13.1,
         paint: {
-          "fill-color": [
-            "interpolate",
-            ["linear"],
-            ["get", "height_ft"],
-            8,
-            "#66716f",
-            250,
-            "#c0a471",
-            900,
-            "#ffca77",
-          ],
+          "fill-color": INITIAL_PALETTE.buildingTop,
           "fill-opacity": 0.72,
-          "fill-outline-color": "rgba(255, 222, 169, 0.12)",
+          "fill-outline-color": "rgba(255,255,255,0.08)",
         },
       });
-
       map.addLayer({
         id: "manhattan-buildings-3d",
         type: "fill-extrusion",
         source: "nyc-buildings",
         "source-layer": "buildings",
-        minzoom: 12.3,
+        minzoom: 12.6,
         paint: {
           "fill-extrusion-height": [
             "*",
@@ -272,57 +526,83 @@ export function ManhattanExperience() {
             0.3048,
           ],
           "fill-extrusion-base": 0,
-          "fill-extrusion-color": [
-            "interpolate",
-            ["linear"],
-            ["get", "height_ft"],
-            8,
-            "#8b9290",
-            250,
-            "#c4ab7c",
-            900,
-            "#ffd188",
-          ],
-          "fill-extrusion-opacity": 0.94,
+          "fill-extrusion-color": INITIAL_PALETTE.building,
+          "fill-extrusion-opacity": 0.96,
           "fill-extrusion-vertical-gradient": true,
         },
       });
 
-      map.addLayer(createSelectionLayer(map, originRef));
-      setMapReady(true);
-      const confirmBuildingRender = () => {
-        if (!map.isSourceLoaded("nyc-buildings")) return;
-        const count = map.queryRenderedFeatures({
-          layers: [
-            "manhattan-building-footprints",
-            "manhattan-buildings-3d",
+      map.addSource("walking-route", {
+        type: "geojson",
+        data: EMPTY_FEATURES,
+        lineMetrics: true,
+      });
+      map.addLayer({
+        id: "walking-route-casing",
+        type: "line",
+        source: "walking-route",
+        layout: {
+          "line-cap": "round",
+          "line-join": "round",
+        },
+        paint: {
+          "line-color": "rgba(5,8,9,0.86)",
+          "line-width": 10,
+          "line-blur": 2,
+        },
+      });
+      map.addLayer({
+        id: "walking-route-line",
+        type: "line",
+        source: "walking-route",
+        layout: {
+          "line-cap": "round",
+          "line-join": "round",
+        },
+        paint: {
+          "line-gradient": [
+            "interpolate",
+            ["linear"],
+            ["line-progress"],
+            0,
+            "#fff2c6",
+            0.55,
+            "#ffc867",
+            1,
+            "#ff8659",
           ],
-        }).length;
-        if (count === 0) return;
-        map.off("render", confirmBuildingRender);
-        if (!disposed) {
-          setVisibleBuildingCount(count);
-          setMapStatus("ready");
-        }
-      };
-      map.on("render", confirmBuildingRender);
+          "line-width": 4,
+        },
+      });
+
+      setMapReady(true);
+      updateVisibleCount();
+      map.once("idle", () => {
+        updateVisibleCount();
+        shadowRefreshRef.current();
+      });
     });
 
     map.on("error", (event) => {
       console.error("Sighted map error", event.error);
       if (!disposed) setMapStatus("error");
     });
-
+    map.on("moveend", () => {
+      updateVisibleCount();
+      shadowRefreshRef.current();
+    });
     map.on("click", (event: MapMouseEvent) => {
-      updateOrigin(
-        { longitude: event.lngLat.lng, latitude: event.lngLat.lat },
-        "Origin placed on the map",
-      );
+      const next = {
+        longitude: event.lngLat.lng,
+        latitude: event.lngLat.lat,
+      };
+      if (!isInsideManhattan(next)) return;
+      updateOrigin(next, "Start placed on the map");
     });
 
     markerRef.current = new maplibregl.Marker({
-      color: "#ffbd59",
-      scale: 0.72,
+      element: createOriginMarker(),
+      anchor: "center",
     })
       .setLngLat([DEFAULT_ORIGIN.longitude, DEFAULT_ORIGIN.latitude])
       .addTo(map);
@@ -333,9 +613,12 @@ export function ManhattanExperience() {
 
     return () => {
       disposed = true;
+      window.clearTimeout(countTimer);
       resizeObserver.disconnect();
       markerRef.current?.remove();
       markerRef.current = null;
+      destinationMarkerRef.current?.remove();
+      destinationMarkerRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -344,28 +627,16 @@ export function ManhattanExperience() {
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || !map.isStyleLoaded()) return;
-
-    const oppositeAzimuth = ((solar.azimuth + 180) * Math.PI) / 180;
-    const length = Math.min(
-      28,
-      Math.max(
-        2,
-        18 / Math.tan((Math.max(3, solar.elevation) * Math.PI) / 180),
-      ),
-    );
-    for (let index = 1; index <= 7; index += 1) {
-      const ratio = index / 7;
-      map.setPaintProperty(`building-shadow-${index}`, "fill-color", palette.shadow);
-      map.setPaintProperty(`building-shadow-${index}`, "fill-translate", [
-        Math.sin(oppositeAzimuth) * length * ratio,
-        -Math.cos(oppositeAzimuth) * length * ratio,
-      ]);
-      map.setPaintProperty(
-        `building-shadow-${index}`,
-        "fill-opacity",
-        solar.elevation > -2 ? 0.04 + ratio * 0.055 : 0,
-      );
-    }
+    map.setLight({
+      anchor: "map",
+      color: palette.light,
+      intensity: solar.elevation > 0 ? 0.62 : 0.18,
+      position: [
+        1.45,
+        solar.azimuth,
+        Math.max(10, Math.min(90, 90 - solar.elevation)),
+      ],
+    });
     map.setPaintProperty(
       "manhattan-buildings-3d",
       "fill-extrusion-color",
@@ -374,26 +645,57 @@ export function ManhattanExperience() {
     map.setPaintProperty(
       "manhattan-building-footprints",
       "fill-color",
-      palette.top,
+      palette.buildingTop,
     );
+    map.setPaintProperty("manhattan-ground", "fill-color", palette.land);
+    map.setPaintProperty(
+      "manhattan-shoreline-glow",
+      "line-color",
+      palette.landEdge,
+    );
+    map.setPaintProperty(
+      "viewport-building-shadows",
+      "fill-color",
+      palette.shadow,
+    );
+
+    let timer = window.setTimeout(() => {
+      const source = map.getSource("building-shadows") as
+        | GeoJSONSource
+        | undefined;
+      source?.setData(
+        createViewportShadows(map, solar.azimuth, solar.elevation),
+      );
+    }, 120);
+    shadowRefreshRef.current = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const source = map.getSource("building-shadows") as
+          | GeoJSONSource
+          | undefined;
+        source?.setData(
+          createViewportShadows(map, solar.azimuth, solar.elevation),
+        );
+      }, 120);
+    };
+
+    return () => window.clearTimeout(timer);
   }, [mapReady, palette, solar.azimuth, solar.elevation]);
 
   useEffect(() => {
-    let frameCount = 0;
-    let lastTime = performance.now();
-    let frameId = 0;
-    const measure = (time: number) => {
-      frameCount += 1;
-      if (time - lastTime >= 1000) {
-        setFps(Math.round((frameCount * 1000) / (time - lastTime)));
-        frameCount = 0;
-        lastTime = time;
-      }
-      frameId = requestAnimationFrame(measure);
-    };
-    frameId = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(frameId);
-  }, []);
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const source = map.getSource("walking-zone") as GeoJSONSource | undefined;
+    source?.setData(createWalkZone(origin, walkMinutes));
+  }, [mapReady, origin, walkMinutes]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = window.setInterval(() => {
+      setTimeMinutes((current) => (current >= 1320 ? 360 : current + 10));
+    }, 180);
+    return () => window.clearInterval(timer);
+  }, [isPlaying]);
 
   const locate = () => {
     if (!navigator.geolocation) {
@@ -408,18 +710,19 @@ export function ManhattanExperience() {
           latitude: coords.latitude,
         };
         if (!isInsideManhattan(next)) {
-          setLocationMessage("You’re outside Manhattan — try the demo origin");
+          setLocationMessage("You’re outside Manhattan — use the demo start");
           return;
         }
         updateOrigin(next, "Using your current position");
         mapRef.current?.flyTo({
           center: [next.longitude, next.latitude],
-          zoom: 15.2,
-          pitch: 58,
-          duration: 1600,
+          zoom: 15.3,
+          pitch: 60,
+          duration: 1300,
+          essential: true,
         });
       },
-      () => setLocationMessage("Location was unavailable — tap the map instead"),
+      () => setLocationMessage("Location unavailable — tap the map instead"),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 },
     );
   };
@@ -428,8 +731,9 @@ export function ManhattanExperience() {
     mapRef.current?.flyTo({
       center: [next.longitude, next.latitude],
       zoom,
-      pitch: 58,
-      duration: 1200,
+      pitch: 60,
+      duration: 1100,
+      essential: true,
     });
   };
 
@@ -437,6 +741,47 @@ export function ManhattanExperience() {
     updateOrigin(landmark.origin, `${landmark.name}, ${landmark.neighborhood}`);
     flyToOrigin(landmark.origin, landmark.zoom);
   };
+
+  const previewRoute = useCallback(
+    (venue: RankedVenue) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const route = buildWalkingRoute(originRef.current, venue.origin);
+      const source = map.getSource("walking-route") as GeoJSONSource | undefined;
+      source?.setData(route);
+      destinationMarkerRef.current?.remove();
+      destinationMarkerRef.current = new maplibregl.Marker({
+        element: createDestinationMarker(),
+        anchor: "center",
+      })
+        .setLngLat([venue.origin.longitude, venue.origin.latitude])
+        .addTo(map);
+      setSelectedVenue(venue);
+      map.fitBounds(
+        [
+          [
+            Math.min(originRef.current.longitude, venue.origin.longitude),
+            Math.min(originRef.current.latitude, venue.origin.latitude),
+          ],
+          [
+            Math.max(originRef.current.longitude, venue.origin.longitude),
+            Math.max(originRef.current.latitude, venue.origin.latitude),
+          ],
+        ],
+        {
+          padding:
+            window.innerWidth < 820
+              ? { top: 100, right: 40, bottom: 340, left: 40 }
+              : { top: 140, right: 410, bottom: 180, left: 390 },
+          pitch: 58,
+          maxZoom: 16,
+          duration: 1200,
+          essential: true,
+        },
+      );
+    },
+    [],
+  );
 
   const discover = () => {
     const ranked = rankVenues({
@@ -448,42 +793,59 @@ export function ManhattanExperience() {
     }).slice(0, 3);
     setResults(ranked);
     setShowResults(true);
-    if (ranked[0]) flyToOrigin(ranked[0].origin, 15.25);
+    if (ranked[0]) previewRoute(ranked[0]);
   };
+
+  const experienceStyle = {
+    "--sky": palette.sky,
+    "--water": palette.water,
+    "--solar": palette.light,
+    "--sun-x": `${sunPosition.x}%`,
+    "--sun-y": `${sunPosition.y}%`,
+    "--sun-visible": sunPosition.visible ? 1 : 0,
+    "--ray-angle": `${solar.azimuth - 180}deg`,
+  } as React.CSSProperties;
 
   return (
     <main
-      className="experience"
-      style={{ "--sky": palette.sky } as React.CSSProperties}
+      className={showResults ? "experience results-open" : "experience"}
+      style={experienceStyle}
     >
-      <header className="topbar">
-        <a className="brand" href="#" aria-label="Sighted home">
-          <span className="brand-mark">
-            <Sun size={16} strokeWidth={2.4} />
-          </span>
-          <span>Sighted</span>
-        </a>
-        <div className="prototype-status">
-          <span className="status-dot" />
-          Manhattan feasibility build
-        </div>
-        <button
-          className="ghost-button"
-          type="button"
-          onClick={() => setShowHowItWorks(true)}
-        >
-          <Sparkles size={15} />
-          How it works
-        </button>
-      </header>
-
       <section className="map-stage" aria-label="Interactive 3D map of Manhattan">
         <div
           ref={mapContainerRef}
           className="map-canvas"
           data-testid="manhattan-map"
         />
+        <div className="atmosphere-layer" aria-hidden="true">
+          <div className="sun-rays" />
+          <div className="visible-sun">
+            <span />
+          </div>
+        </div>
         <div className="map-vignette" aria-hidden="true" />
+
+        <header className="topbar">
+          <a className="brand" href="#" aria-label="Sighted home">
+            <span className="brand-mark">
+              <Sun size={15} strokeWidth={2.2} />
+            </span>
+            <span>Sighted</span>
+          </a>
+          <div className="place-context">
+            <span>Manhattan</span>
+            <i />
+            <strong>Light map</strong>
+          </div>
+          <button
+            className="ghost-button"
+            type="button"
+            onClick={() => setShowHowItWorks(true)}
+          >
+            <Info size={15} />
+            About
+          </button>
+        </header>
 
         <DiscoveryControls
           selectedIntent={selectedIntent}
@@ -493,31 +855,26 @@ export function ManhattanExperience() {
           onWalkMinutesChange={setWalkMinutes}
           onLocate={locate}
           onResetOrigin={() => {
-            updateOrigin(DEFAULT_ORIGIN, "Demo origin: Greenwich Village");
-            flyToOrigin(DEFAULT_ORIGIN, 14.6);
+            updateOrigin(DEFAULT_ORIGIN, "Demo start: Greenwich Village");
+            flyToOrigin(DEFAULT_ORIGIN, 14.8);
           }}
           onSelectLandmark={selectLandmark}
           onDiscover={discover}
         />
 
         <div
-          className="telemetry"
-          aria-label="Prototype performance"
+          className="scene-status"
+          aria-label="3D scene status"
           data-map-status={mapStatus}
           data-visible-buildings={visibleBuildingCount}
         >
-          <div>
-            <span>Render</span>
-            <strong>{fps || "—"} FPS</strong>
-          </div>
-          <div>
-            <span>Buildings</span>
-            <strong>{manifest ? formatCount(manifest.featureCount) : "Loading"}</strong>
-          </div>
-          <div>
-            <span>Map</span>
-            <strong>{mapStatus === "ready" ? "Ready" : mapStatus}</strong>
-          </div>
+          <span className={`scene-dot ${mapStatus}`} />
+          <span>{mapStatus === "ready" ? "Scene ready" : mapStatus}</span>
+          <i />
+          <Layers3 size={13} />
+          <span>{formatCount(visibleBuildingCount)} visible</span>
+          <i />
+          <span>{manifest ? `${formatCount(manifest.featureCount)} modeled` : "Loading data"}</span>
         </div>
 
         <section className="sun-console" aria-label="Sunlight time controls">
@@ -526,16 +883,27 @@ export function ManhattanExperience() {
               <Sun size={18} />
             </span>
             <div>
-              <span>Manhattan sunlight</span>
+              <span>Manhattan light</span>
               <strong>{formatManhattanTime(solar.date)}</strong>
             </div>
           </div>
+
+          <button
+            className="play-button"
+            type="button"
+            aria-label={isPlaying ? "Pause sunlight animation" : "Play sunlight animation"}
+            aria-pressed={isPlaying}
+            onClick={() => setIsPlaying((current) => !current)}
+          >
+            {isPlaying ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
+          </button>
+
           <div className="timeline">
             <div className="timeline-labels">
               <span>6 AM</span>
               <span className="solar-detail">
                 {solar.elevation > 0
-                  ? `${Math.round(solar.elevation)}° above horizon · ${Math.round(
+                  ? `${Math.round(solar.elevation)}° elevation · ${Math.round(
                       solar.azimuth,
                     )}° azimuth`
                   : "Sun below the horizon"}
@@ -548,28 +916,61 @@ export function ManhattanExperience() {
               max="1320"
               step="5"
               value={timeMinutes}
-              onChange={(event) => setTimeMinutes(Number(event.target.value))}
+              onChange={(event) => {
+                setIsPlaying(false);
+                setTimeMinutes(Number(event.target.value));
+              }}
               aria-label="Simulated Manhattan time"
             />
-            <div className="timeline-track" aria-hidden="true">
-              <span className="dawn" />
-              <span className="day" />
-              <span className="dusk" />
-            </div>
           </div>
+
+          <div className="scene-presets" aria-label="Light scene presets">
+            {SCENE_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className={Math.abs(timeMinutes - preset.minutes) < 20 ? "active" : ""}
+                onClick={() => {
+                  setIsPlaying(false);
+                  setTimeMinutes(preset.minutes);
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
           <button
             className="now-button"
             type="button"
-            onClick={() => setTimeMinutes(getManhattanMinutesNow())}
+            onClick={() => {
+              setIsPlaying(false);
+              setTimeMinutes(getManhattanMinutesNow());
+            }}
           >
             Now
           </button>
         </section>
 
-        <div className="coordinate-readout" aria-live="polite">
-          {origin.latitude.toFixed(4)}° N&nbsp;&nbsp;{" "}
-          {Math.abs(origin.longitude).toFixed(4)}° W
-        </div>
+        {selectedVenue ? (
+          <div className="route-summary" aria-live="polite">
+            <span className="route-glyph">
+              <Route size={16} />
+            </span>
+            <div>
+              <small>Walking preview</small>
+              <strong>{selectedVenue.name}</strong>
+            </div>
+            <span className="route-meta">
+              <Footprints size={13} />
+              {selectedVenue.walkMinutes} min
+            </span>
+            <span className="route-meta">
+              <Clock3 size={13} />
+              {formatManhattanTime(solar.date)}
+            </span>
+          </div>
+        ) : null}
 
         {showResults ? (
           <section
@@ -579,31 +980,31 @@ export function ManhattanExperience() {
           >
             <div className="results-heading">
               <div>
-                <span>Sighted picks</span>
-                <strong>{selectedIntent} near this pin</strong>
+                <span>Sighted for {formatManhattanTime(solar.date)}</span>
+                <strong>{selectedIntent} within reach</strong>
               </div>
               <button
                 type="button"
                 aria-label="Close recommendations"
                 onClick={() => setShowResults(false)}
               >
-                <X size={16} />
+                <X size={15} />
               </button>
             </div>
             <p className="results-disclaimer">
-              Prototype venues demonstrate the ranking experience; live venue
-              data arrives in the next phase.
+              Concept venues demonstrate sunlight ranking and route interactions.
             </p>
             <div className="result-list">
               {results.map((venue, index) => (
                 <button
                   type="button"
-                  className="result-card"
+                  className={
+                    selectedVenue?.id === venue.id
+                      ? "result-card selected"
+                      : "result-card"
+                  }
                   key={venue.id}
-                  onClick={() => {
-                    updateOrigin(venue.origin, `${venue.name}, ${venue.neighborhood}`);
-                    flyToOrigin(venue.origin, 16);
-                  }}
+                  onClick={() => previewRoute(venue)}
                 >
                   <span className="result-rank">0{index + 1}</span>
                   <span className="result-copy">
@@ -616,9 +1017,9 @@ export function ManhattanExperience() {
                   </span>
                   <span className="sun-score">
                     {venue.sunlightScore}
-                    <small>sun</small>
+                    <small>light</small>
                   </span>
-                  <ArrowUpRight size={15} />
+                  <ArrowUpRight size={14} />
                 </button>
               ))}
             </div>
@@ -642,18 +1043,17 @@ export function ManhattanExperience() {
             >
               <X size={18} />
             </button>
-            <span className="eyebrow">How Sighted works</span>
+            <span className="eyebrow">A different way to choose</span>
             <h2 id="how-it-works-title">Choose a feeling, then follow the light.</h2>
             <ol>
-              <li>Search a Manhattan landmark, use your location, or tap the map.</li>
-              <li>Set the atmosphere, walking time, and time of day.</li>
-              <li>
-                Sighted weighs distance, intent, sun angle, and terrace orientation.
-              </li>
+              <li>Search a landmark, locate yourself, or place a start on the map.</li>
+              <li>Set an atmosphere, walking radius, and time of day.</li>
+              <li>Preview a route while the scene reveals sun-facing places.</li>
             </ol>
             <p>
-              This feasibility build uses all 45,000+ Manhattan building
-              footprints. Venue data is currently a clearly labeled prototype set.
+              The scene uses 45,000+ official NYC building footprints and an
+              official Manhattan shoreline. Venue and walking-route data are
+              clearly labeled concept data for this UX feasibility build.
             </p>
           </section>
         </div>

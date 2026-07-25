@@ -13,10 +13,10 @@ export const DEFAULT_ORIGIN: Origin = {
 };
 
 export const INITIAL_VIEW = {
-  center: [-73.9855, 40.7484] as [number, number],
-  zoom: 13.45,
-  pitch: 58,
-  bearing: -28,
+  center: [-73.9878, 40.7428] as [number, number],
+  zoom: 14.35,
+  pitch: 60,
+  bearing: -31,
 };
 
 /**
@@ -33,7 +33,7 @@ export const LOCAL_MAP_STYLE: StyleSpecification = {
       id: "sighted-background",
       type: "background",
       paint: {
-        "background-color": "#0b1820",
+        "background-color": "#09151b",
       },
     },
   ],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildWalkingRoute,
   distanceMeters,
   rankVenues,
   searchLandmarks,
@@ -54,6 +55,38 @@ describe("discovery ranking", () => {
     });
     expect(meters).toBeGreaterThan(500);
     expect(meters).toBeLessThan(900);
+  });
+
+  it("creates a compact Manhattan-style route preview with exact endpoints", () => {
+    const destination = { longitude: -73.9891, latitude: 40.742 };
+    const route = buildWalkingRoute(origin, destination);
+
+    expect(route.properties.kind).toBe("walking-preview");
+    expect(route.geometry.coordinates).toHaveLength(3);
+    expect(route.geometry.coordinates[0]).toEqual([
+      origin.longitude,
+      origin.latitude,
+    ]);
+    expect(route.geometry.coordinates.at(-1)).toEqual([
+      destination.longitude,
+      destination.latitude,
+    ]);
+  });
+
+  it("does not produce duplicate route points", () => {
+    const route = buildWalkingRoute(
+      { longitude: -73.99, latitude: 40.73 },
+      { longitude: -73.99, latitude: 40.74 },
+    );
+
+    expect(
+      route.geometry.coordinates.every(
+        (coordinate, index, list) =>
+          index === 0 ||
+          coordinate[0] !== list[index - 1][0] ||
+          coordinate[1] !== list[index - 1][1],
+      ),
+    ).toBe(true);
   });
 
   it("gives no sunlight score after sunset", () => {

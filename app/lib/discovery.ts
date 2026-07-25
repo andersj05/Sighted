@@ -25,6 +25,18 @@ export type RankedVenue = Venue & {
   withinRange: boolean;
 };
 
+export type WalkingRoute = {
+  type: "Feature";
+  properties: {
+    kind: "walking-preview";
+    distanceMeters: number;
+  };
+  geometry: {
+    type: "LineString";
+    coordinates: [number, number][];
+  };
+};
+
 export const MANHATTAN_LANDMARKS: Landmark[] = [
   {
     name: "World Trade Center",
@@ -177,6 +189,67 @@ export const distanceMeters = (from: Origin, to: Origin) => {
       Math.cos(toLatitude) *
       Math.sin(longitudeDelta / 2) ** 2;
   return 2 * earthRadius * Math.asin(Math.sqrt(haversine));
+};
+
+/**
+ * Produces a deterministic Manhattan-style preview path without pretending to
+ * be turn-by-turn routing. A routing provider can replace this geometry later
+ * without changing the map or results interaction.
+ */
+export const buildWalkingRoute = (
+  from: Origin,
+  to: Origin,
+): WalkingRoute => {
+  const latitudeScale = 111_320;
+  const longitudeScale =
+    latitudeScale * Math.cos((from.latitude * Math.PI) / 180);
+  const east = (to.longitude - from.longitude) * longitudeScale;
+  const north = (to.latitude - from.latitude) * latitudeScale;
+  const gridAngle = (29 * Math.PI) / 180;
+  const avenue = {
+    east: Math.sin(gridAngle),
+    north: Math.cos(gridAngle),
+  };
+  const street = {
+    east: Math.cos(gridAngle),
+    north: -Math.sin(gridAngle),
+  };
+  const avenueDistance = east * avenue.east + north * avenue.north;
+  const streetDistance = east * street.east + north * street.north;
+  const avenueFirst = Math.abs(avenueDistance) >= Math.abs(streetDistance);
+  const firstLeg = avenueFirst
+    ? {
+        east: avenue.east * avenueDistance,
+        north: avenue.north * avenueDistance,
+      }
+    : {
+        east: street.east * streetDistance,
+        north: street.north * streetDistance,
+      };
+  const elbow: [number, number] = [
+    from.longitude + firstLeg.east / longitudeScale,
+    from.latitude + firstLeg.north / latitudeScale,
+  ];
+  const routeCoordinates: [number, number][] = [
+    [from.longitude, from.latitude],
+    elbow,
+    [to.longitude, to.latitude],
+  ];
+  const coordinates = routeCoordinates.filter(
+    (coordinate, index, list) =>
+      index === 0 ||
+      coordinate[0] !== list[index - 1][0] ||
+      coordinate[1] !== list[index - 1][1],
+  );
+
+  return {
+    type: "Feature",
+    properties: {
+      kind: "walking-preview",
+      distanceMeters: Math.round(distanceMeters(from, to)),
+    },
+    geometry: { type: "LineString", coordinates },
+  };
 };
 
 const angularDifference = (left: number, right: number) => {

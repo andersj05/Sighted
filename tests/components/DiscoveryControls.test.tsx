@@ -64,12 +64,12 @@ describe("DiscoveryControls", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Walking time" }), {
       target: { value: "25" },
     });
-    await user.click(screen.getByRole("button", { name: /Use my location/i }));
+    await user.click(screen.getByRole("button", { name: /Locate me/i }));
     await user.click(
       screen.getByRole("button", { name: /Return to demo origin/i }),
     );
     await user.click(
-      screen.getByRole("button", { name: /Show places in the light/i }),
+      screen.getByRole("button", { name: /Find places in the light/i }),
     );
 
     expect(handlers.onIntentChange).toHaveBeenCalledWith("Cocktails");

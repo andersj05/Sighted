@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("renders Manhattan buildings and completes the discovery flow", async ({
+test("renders an idle 3D Manhattan scene and completes the route flow", async ({
   context,
   page,
 }, testInfo) => {
@@ -15,18 +15,22 @@ test("renders Manhattan buildings and completes the discovery flow", async ({
   const mapResponses: Array<{ url: string; status: number }> = [];
   const pageErrors: string[] = [];
   page.on("response", (response) => {
-    if (/maplibre-gl-worker|\.pbf(?:$|\?)/.test(response.url())) {
+    if (
+      /maplibre-gl-worker|\.pbf(?:$|\?)|manhattan-land\.geojson/.test(
+        response.url(),
+      )
+    ) {
       mapResponses.push({ url: response.url(), status: response.status() });
     }
   });
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("/");
-  const telemetry = page.locator(".telemetry");
-  await expect(telemetry).toHaveAttribute("data-map-status", "ready");
+  const sceneStatus = page.locator(".scene-status");
+  await expect(sceneStatus).toHaveAttribute("data-map-status", "ready");
   await expect
     .poll(async () =>
-      Number(await telemetry.getAttribute("data-visible-buildings")),
+      Number(await sceneStatus.getAttribute("data-visible-buildings")),
     )
     .toBeGreaterThan(100);
 
@@ -35,23 +39,51 @@ test("renders Manhattan buildings and completes the discovery flow", async ({
   const box = await canvas.boundingBox();
   expect(box?.width).toBeGreaterThan(900);
   expect(box?.height).toBeGreaterThan(500);
-  expect(mapResponses.some(({ url, status }) => url.endsWith(".mjs") && status === 200)).toBe(true);
-  expect(mapResponses.some(({ url, status }) => url.includes(".pbf") && status === 200)).toBe(true);
+  expect(
+    mapResponses.some(
+      ({ url, status }) => url.endsWith(".mjs") && status === 200,
+    ),
+  ).toBe(true);
+  expect(
+    mapResponses.some(
+      ({ url, status }) => url.includes(".pbf") && status === 200,
+    ),
+  ).toBe(true);
+  expect(
+    mapResponses.some(
+      ({ url, status }) =>
+        url.includes("manhattan-land.geojson") && status === 200,
+    ),
+  ).toBe(true);
+
+  // The map canvas must settle when the user is not interacting. This catches
+  // accidental triggerRepaint loops while allowing CSS-only marker animation.
+  await page.waitForTimeout(900);
+  const idleFrame = await canvas.evaluate((element) =>
+    (element as HTMLCanvasElement).toDataURL(),
+  );
+  await page.waitForTimeout(500);
+  const nextIdleFrame = await canvas.evaluate((element) =>
+    (element as HTMLCanvasElement).toDataURL(),
+  );
+  expect(nextIdleFrame).toBe(idleFrame);
 
   const search = page.getByRole("combobox", {
     name: /search a Manhattan landmark/i,
   });
   await search.fill("world trade");
   await search.press("Enter");
-  await expect(page.locator(".location-note")).toContainText("World Trade Center");
+  await expect(page.locator(".location-note")).toContainText(
+    "World Trade Center",
+  );
 
-  await page.getByRole("button", { name: /Use my location/i }).click();
+  await page.getByRole("button", { name: /Locate me/i }).click();
   await expect(page.locator(".location-note")).toContainText(
     "Using your current position",
   );
   await page.getByRole("button", { name: /Return to demo origin/i }).click();
   await expect(page.locator(".location-note")).toContainText(
-    "Demo origin: Greenwich Village",
+    "Demo start: Greenwich Village",
   );
 
   await page.getByRole("button", { name: "Cocktails" }).click();
@@ -61,11 +93,15 @@ test("renders Manhattan buildings and completes the discovery flow", async ({
   );
   await page.getByRole("slider", { name: "Walking time" }).fill("25");
   await expect(page.getByText("25 min")).toBeVisible();
-  await page.getByRole("button", { name: /Show places in the light/i }).click();
+  await page
+    .getByRole("button", { name: /Find places in the light/i })
+    .click();
   await expect(page.getByTestId("discovery-results")).toBeVisible();
   await expect(page.locator(".result-card")).toHaveCount(3);
+  await expect(page.locator(".route-summary")).toContainText("Walking preview");
+  await expect(page.locator(".destination-marker")).toBeVisible();
 
-  await page.getByRole("button", { name: /How it works/i }).click();
+  await page.getByRole("button", { name: /About/i }).click();
   await expect(
     page.getByRole("dialog", { name: /Choose a feeling/i }),
   ).toBeVisible();
@@ -76,17 +112,26 @@ test("renders Manhattan buildings and completes the discovery flow", async ({
   });
   await timeSlider.fill("720");
   await expect(timeSlider).toHaveValue("720");
+  await page
+    .getByRole("button", { name: /Play sunlight animation/i })
+    .click();
+  await expect
+    .poll(async () => Number(await timeSlider.inputValue()))
+    .toBeGreaterThan(720);
+  await page
+    .getByRole("button", { name: /Pause sunlight animation/i })
+    .click();
   await page.getByRole("button", { name: "Now" }).click();
   await expect(timeSlider).not.toHaveValue("720");
   expect(pageErrors).toEqual([]);
 });
 
-test("keeps the core map and touch controls usable on mobile", async ({
+test("keeps discovery and route controls usable on mobile", async ({
   page,
 }, testInfo) => {
   test.skip(!testInfo.project.name.includes("mobile"), "mobile flow");
   await page.goto("/");
-  await expect(page.locator(".telemetry")).toHaveAttribute(
+  await expect(page.locator(".scene-status")).toHaveAttribute(
     "data-map-status",
     "ready",
   );
@@ -97,4 +142,9 @@ test("keeps the core map and touch controls usable on mobile", async ({
     "aria-pressed",
     "true",
   );
+  await page
+    .getByRole("button", { name: /Find places in the light/i })
+    .click();
+  await expect(page.getByTestId("discovery-results")).toBeVisible();
+  await expect(page.locator(".route-summary")).toContainText("Walking preview");
 });

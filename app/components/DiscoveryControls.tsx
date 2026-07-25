@@ -60,15 +60,11 @@ export function DiscoveryControls({
 
   return (
     <aside className="control-panel" aria-label="Discovery controls">
-      <div className="eyebrow">Explore by atmosphere</div>
-      <h1>
-        Find your place
-        <br />
-        in the light.
-      </h1>
-      <p className="lede">
-        Drop into Manhattan and discover what will feel right when you arrive.
-      </p>
+      <div className="panel-intro">
+        <span className="eyebrow">Sun-led discovery</span>
+        <h1>Where should we go next?</h1>
+        <p>Choose a feeling. Sighted finds the best light within reach.</p>
+      </div>
 
       <form className="search-wrap" role="search" onSubmit={submitSearch}>
         <label className="search-control">
@@ -76,7 +72,7 @@ export function DiscoveryControls({
           <input
             role="combobox"
             aria-label="Search a Manhattan landmark"
-            placeholder="Search a Manhattan landmark"
+            placeholder="Search a landmark"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -87,7 +83,7 @@ export function DiscoveryControls({
             aria-controls="landmark-suggestions"
             autoComplete="off"
           />
-          <span className="keycap">↵</span>
+          <span className="keycap">Enter</span>
         </label>
         {suggestionsOpen && query && matches.length > 0 ? (
           <div className="search-suggestions" id="landmark-suggestions">
@@ -104,14 +100,17 @@ export function DiscoveryControls({
           </div>
         ) : null}
       </form>
-      <div className="search-message" aria-live="polite">
-        {searchMessage}
-      </div>
+
+      {searchMessage ? (
+        <div className="search-message" aria-live="polite">
+          {searchMessage}
+        </div>
+      ) : null}
 
       <div className="origin-actions">
         <button className="primary-action" type="button" onClick={onLocate}>
-          <LocateFixed size={17} />
-          Use my location
+          <LocateFixed size={16} />
+          Locate me
         </button>
         <button
           className="icon-action"
@@ -119,18 +118,17 @@ export function DiscoveryControls({
           aria-label="Return to demo origin"
           onClick={onResetOrigin}
         >
-          <Crosshair size={18} />
+          <Crosshair size={17} />
         </button>
       </div>
       <div className="location-note" aria-live="polite">
-        <MapPin size={13} />
+        <MapPin size={12} />
         {locationMessage}
       </div>
 
-      <div className="section-rule" />
       <div className="field-header">
-        <span>What are you in the mood for?</span>
-        <span className="step-index">01</span>
+        <span>Atmosphere</span>
+        <span className="step-index">Pick one</span>
       </div>
       <div className="chip-grid">
         {intents.map((intent) => (
@@ -149,7 +147,7 @@ export function DiscoveryControls({
       </div>
 
       <div className="field-header walk-header">
-        <span>How far would you walk?</span>
+        <span>Walking radius</span>
         <strong>{walkMinutes} min</strong>
       </div>
       <input
@@ -168,8 +166,8 @@ export function DiscoveryControls({
       </div>
 
       <button className="discover-button" type="button" onClick={onDiscover}>
-        Show places in the light
-        <Navigation size={17} fill="currentColor" />
+        Find places in the light
+        <Navigation size={16} fill="currentColor" />
       </button>
     </aside>
   );
