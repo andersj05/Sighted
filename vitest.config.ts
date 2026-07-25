@@ -7,6 +7,7 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     include: [
       "tests/unit/**/*.test.ts",
+      "tests/unit/**/*.test.mjs",
       "tests/components/**/*.test.tsx",
       "tests/integration/**/*.test.ts",
     ],

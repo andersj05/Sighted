@@ -41,6 +41,28 @@ describe("bundled Manhattan vector tiles", () => {
 
     expect(buildings).toBeDefined();
     expect(buildings.length).toBeGreaterThan(1_000);
-    expect(buildings.feature(0).properties.height_ft).toBeGreaterThan(0);
+    const building = buildings.feature(0).properties;
+    expect(Number(building.height_ft)).toBeGreaterThan(0);
+    expect(Number(building.body_height_ft)).toBeGreaterThan(0);
+    expect(building).toHaveProperty("era");
+    expect(building).toHaveProperty("material");
+    expect(building).toHaveProperty("floor_count");
+  });
+
+  it("ships close-range setback geometry only in neighborhood tiles", async () => {
+    const bytes = await readFile(
+      new URL(
+        "public/data/manhattan-buildings/15/9648/12317.pbf",
+        root,
+      ),
+    );
+    const tile = new VectorTile(new PbfReader(bytes));
+    const tiers = tile.layers["building-tiers"];
+
+    expect(tiers).toBeDefined();
+    expect(tiers.length).toBeGreaterThan(0);
+    expect(Number(tiers.feature(0).properties.tier_height_ft)).toBeGreaterThan(
+      Number(tiers.feature(0).properties.tier_base_ft),
+    );
   });
 });

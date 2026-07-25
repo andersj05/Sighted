@@ -3,6 +3,7 @@ import path from "node:path";
 import process from "node:process";
 import geojsonvt from "geojson-vt";
 import vtpbf from "vt-pbf";
+import { enrichBuildingCollection } from "./lib/building-enrichment.mjs";
 
 const SERVICE_URL =
   "https://services2.arcgis.com/IsDCghZ73NgoYoz5/ArcGIS/rest/services/NYC_Building_Footprint/FeatureServer/0/query";
@@ -109,7 +110,8 @@ const buildTiles = async (collection) => {
   await rm(OUTPUT_DIRECTORY, { recursive: true, force: true });
   await mkdir(OUTPUT_DIRECTORY, { recursive: true });
 
-  const index = geojsonvt(collection, {
+  const enriched = enrichBuildingCollection(collection);
+  const indexOptions = {
     minZoom: MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     tolerance: 2,
@@ -118,6 +120,13 @@ const buildTiles = async (collection) => {
     promoteId: "id",
     indexMaxZoom: 13,
     indexMaxPoints: 0,
+  };
+  const buildingIndex = geojsonvt(enriched.buildings, indexOptions);
+  const tierIndex = geojsonvt(enriched.tiers, {
+    ...indexOptions,
+    minZoom: 14,
+    tolerance: 1.25,
+    indexMaxZoom: 14,
   });
 
   let tileCount = 0;
@@ -132,9 +141,13 @@ const buildTiles = async (collection) => {
       const tileDirectory = path.join(OUTPUT_DIRECTORY, String(zoom), String(x));
       await mkdir(tileDirectory, { recursive: true });
       for (let y = minY; y <= maxY; y += 1) {
-        const tile = index.getTile(zoom, x, y);
+        const buildingTile = buildingIndex.getTile(zoom, x, y);
+        const tierTile = zoom >= 14 ? tierIndex.getTile(zoom, x, y) : null;
         const buffer = vtpbf.fromGeojsonVt(
-          { buildings: tile ?? { features: [] } },
+          {
+            buildings: buildingTile ?? { features: [] },
+            "building-tiers": tierTile ?? { features: [] },
+          },
           { version: 2, extent: 4096 },
         );
         await writeFile(path.join(tileDirectory, `${y}.pbf`), buffer);
@@ -149,12 +162,18 @@ const buildTiles = async (collection) => {
     sourceUrl:
       "https://services2.arcgis.com/IsDCghZ73NgoYoz5/ArcGIS/rest/services/NYC_Building_Footprint/FeatureServer",
     generatedAt: new Date().toISOString(),
-    featureCount: collection.features.length,
+    featureCount: enriched.buildings.features.length,
+    tierFeatureCount: enriched.tiers.features.length,
     tileCount,
     tileBytes: byteCount,
     minZoom: MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     bounds: MANHATTAN_BOUNDS,
+    architecturalModel: {
+      version: 1,
+      levels: ["official-massing", "era-material", "procedural-setbacks"],
+      preservesOfficialRoofHeight: true,
+    },
   };
   await writeFile(
     path.join(OUTPUT_DIRECTORY, "manifest.json"),
