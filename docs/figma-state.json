@@ -2,9 +2,9 @@
   "runId": "sighted-architectural-ux-2026-07-25",
   "fileKey": "WlxtbN0RAtaM0yJzjzYwOI",
   "fileUrl": "https://www.figma.com/design/WlxtbN0RAtaM0yJzjzYwOI",
-  "phase": "phase1-foundations",
-  "step": "P1.d",
-  "sourceBranch": "feat/architectural-ux-system",
+  "phase": "foundations-complete-connector-context-blocked",
+  "step": "P3B.h",
+  "sourceBranch": "feat/spatial-instruments-ui",
   "entities": {
     "collections": {
       "Sighted / Primitives": "VariableCollectionId:3:2",
@@ -35,6 +35,14 @@
     "components": {},
     "screens": {}
   },
+  "implementation": {
+    "modeRail": "app/components/ExperienceModeRail.tsx",
+    "placeAndWalk": "app/components/DiscoveryControls.tsx",
+    "solarOrbit": "app/components/SolarOrbit.tsx",
+    "architectureControls": "app/components/ArchitectureControls.tsx",
+    "buildingInspector": "app/components/BuildingInspector.tsx",
+    "styles": "app/globals.css"
+  },
   "pendingValidations": [
     "foundations:variables",
     "foundations:aliases",
@@ -59,6 +67,7 @@
     "Automated local-app capture was blocked by the external-data guard and was not retried.",
     "IBM Plex Sans Condensed, IBM Plex Sans, and IBM Plex Mono are the locked typography families.",
     "Four collections, 54 variables, and eight text styles were created successfully.",
-    "The first effect-style write returned INVALID_ARGUMENT. Subsequent read-only Figma execution calls returned the same error while whoami remained healthy, so connector calls were paused according to the recovery protocol."
+    "The first effect-style write returned INVALID_ARGUMENT. Subsequent read-only Figma execution calls returned the same error while whoami remained healthy, so connector calls were paused according to the recovery protocol.",
+    "Production implementation continued from the locked variables, typography, and UX plan; no unverified component or screen IDs were added to this state file."
   ]
 }

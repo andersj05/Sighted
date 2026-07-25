@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DiscoveryControls } from "../../app/components/DiscoveryControls";
 
-const renderControls = () => {
+const renderControls = (mode: "place" | "walk" = "place") => {
   const handlers = {
     onIntentChange: vi.fn(),
     onWalkMinutesChange: vi.fn(),
@@ -11,9 +11,11 @@ const renderControls = () => {
     onResetOrigin: vi.fn(),
     onSelectLandmark: vi.fn(),
     onDiscover: vi.fn(),
+    onClose: vi.fn(),
   };
   render(
     <DiscoveryControls
+      mode={mode}
       selectedIntent="Dinner"
       walkMinutes={15}
       locationMessage="Tap the map to move your origin"
@@ -56,26 +58,35 @@ describe("DiscoveryControls", () => {
     expect(screen.getByText(/Try World Trade Center/i)).toBeVisible();
   });
 
-  it("wires intent, distance, location, reset, and discovery actions", async () => {
+  it("wires location, reset, and close actions in the place instrument", async () => {
     const user = userEvent.setup();
     const handlers = renderControls();
+
+    await user.click(screen.getByRole("button", { name: /Locate me/i }));
+    await user.click(
+      screen.getByRole("button", { name: /Return to demo origin/i }),
+    );
+    await user.click(screen.getByRole("button", { name: /Close place controls/i }));
+
+    expect(handlers.onLocate).toHaveBeenCalledOnce();
+    expect(handlers.onResetOrigin).toHaveBeenCalledOnce();
+    expect(handlers.onClose).toHaveBeenCalledOnce();
+  });
+
+  it("wires intent, distance, and discovery actions in the walk instrument", async () => {
+    const user = userEvent.setup();
+    const handlers = renderControls("walk");
 
     await user.click(screen.getByRole("button", { name: "Cocktails" }));
     fireEvent.change(screen.getByRole("slider", { name: "Walking time" }), {
       target: { value: "25" },
     });
-    await user.click(screen.getByRole("button", { name: /Locate me/i }));
-    await user.click(
-      screen.getByRole("button", { name: /Return to demo origin/i }),
-    );
     await user.click(
       screen.getByRole("button", { name: /Find places in the light/i }),
     );
 
     expect(handlers.onIntentChange).toHaveBeenCalledWith("Cocktails");
     expect(handlers.onWalkMinutesChange).toHaveBeenCalledWith(25);
-    expect(handlers.onLocate).toHaveBeenCalledOnce();
-    expect(handlers.onResetOrigin).toHaveBeenCalledOnce();
     expect(handlers.onDiscover).toHaveBeenCalledOnce();
   });
 });

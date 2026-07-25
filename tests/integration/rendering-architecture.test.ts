@@ -45,6 +45,15 @@ describe("demand-driven rendering architecture", () => {
     expect(styles).not.toMatch(/border-radius:\s*(?:[6-9]|[1-9]\d+)px/);
     expect(styles).not.toContain("border-radius: 999px");
   });
+
+  it("pins MapLibre to the full viewport instead of its 300px canvas default", async () => {
+    const styles = await readFile(stylePath, "utf8");
+
+    expect(styles).toContain(".map-canvas.maplibregl-map");
+    expect(styles).toMatch(
+      /\.map-canvas\.maplibregl-map\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?height:\s*100%;/,
+    );
+  });
 });
 
 describe("Manhattan land surface", () => {

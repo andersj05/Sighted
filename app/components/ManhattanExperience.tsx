@@ -4,11 +4,8 @@ import {
   ArrowUpRight,
   Clock3,
   Footprints,
-  Info,
   Layers3,
   MapPin,
-  Pause,
-  Play,
   Route,
   Sun,
   X,
@@ -52,7 +49,20 @@ import {
   getArchitectureColorExpression,
 } from "../lib/architecture";
 import { SUN_ANCHOR, WorldSunLayer } from "../lib/world-sun";
+import {
+  ArchitectureControls,
+  type ArchitectureDetail,
+} from "./ArchitectureControls";
+import {
+  BuildingInspector,
+  type BuildingSelection,
+} from "./BuildingInspector";
 import { DiscoveryControls } from "./DiscoveryControls";
+import {
+  ExperienceModeRail,
+  type ExperienceMode,
+} from "./ExperienceModeRail";
+import { SolarOrbit } from "./SolarOrbit";
 
 type DataManifest = {
   featureCount: number;
@@ -91,6 +101,12 @@ const SCENE_PRESETS: ScenePreset[] = [
 
 const formatCount = (value: number) =>
   new Intl.NumberFormat("en-US", { notation: "compact" }).format(value);
+
+const motionDuration = (duration: number) =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? 0
+    : duration;
 
 const getLightPalette = (elevation: number): LightPalette => {
   if (elevation <= -5) {
@@ -325,6 +341,11 @@ export function ManhattanExperience() {
   const [showResults, setShowResults] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [activeMode, setActiveMode] = useState<ExperienceMode | null>("place");
+  const [architectureDetail, setArchitectureDetail] =
+    useState<ArchitectureDetail>("detail");
+  const [selectedBuilding, setSelectedBuilding] =
+    useState<BuildingSelection | null>(null);
 
   const solar = useMemo(
     () => getSolarPosition(new Date(), timeMinutes),
@@ -338,6 +359,7 @@ export function ManhattanExperience() {
     originRef.current = next;
     setOrigin(next);
     setSelectedVenue(null);
+    setSelectedBuilding(null);
     setLocationMessage(message);
     markerRef.current?.setLngLat([next.longitude, next.latitude]);
     destinationMarkerRef.current?.remove();
@@ -786,12 +808,31 @@ export function ManhattanExperience() {
       shadowRefreshRef.current();
     });
     map.on("click", (event: MapMouseEvent) => {
+      const [building] = map.queryRenderedFeatures(event.point, {
+        layers: ["manhattan-buildings-3d"],
+      });
+      if (building) {
+        const properties = building.properties ?? {};
+        setSelectedBuilding({
+          id: String(building.id ?? properties.id ?? "unindexed"),
+          heightFt: Number(properties.height_ft ?? 24),
+          floors: Number(properties.floor_count ?? 1),
+          year: properties.year ? Number(properties.year) : null,
+          era: String(properties.era ?? "unknown"),
+          material: String(properties.material ?? "unknown"),
+          roofline: String(properties.roofline ?? "flat"),
+        });
+        setShowResults(false);
+        setActiveMode(null);
+        return;
+      }
       const next = {
         longitude: event.lngLat.lng,
         latitude: event.lngLat.lat,
       };
       if (!isInsideManhattan(next)) return;
       updateOrigin(next, "Start placed on the map");
+      setActiveMode("walk");
     });
 
     markerRef.current = new maplibregl.Marker({
@@ -899,6 +940,56 @@ export function ManhattanExperience() {
   }, [mapReady, origin, walkMinutes]);
 
   useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const visibility = architectureDetail === "detail" ? "visible" : "none";
+    if (map.getLayer("manhattan-building-tiers")) {
+      map.setLayoutProperty(
+        "manhattan-building-tiers",
+        "visibility",
+        visibility,
+      );
+    }
+    if (map.getLayer("manhattan-building-facade-rhythm")) {
+      map.setLayoutProperty(
+        "manhattan-building-facade-rhythm",
+        "visibility",
+        visibility,
+      );
+    }
+  }, [architectureDetail, mapReady]);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) {
+        return;
+      }
+      const shortcuts: Record<string, ExperienceMode> = {
+        "1": "place",
+        "2": "walk",
+        "3": "light",
+        "4": "architecture",
+      };
+      const mode = shortcuts[event.key];
+      if (mode) setActiveMode((current) => (current === mode ? null : mode));
+      if (event.key === "Escape") {
+        setActiveMode(null);
+        setShowHowItWorks(false);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
       setTimeMinutes((current) => (current >= 1320 ? 360 : current + 10));
@@ -923,11 +1014,12 @@ export function ManhattanExperience() {
           return;
         }
         updateOrigin(next, "Using your current position");
+        setActiveMode("walk");
         mapRef.current?.flyTo({
           center: [next.longitude, next.latitude],
           zoom: 15.3,
           pitch: 60,
-          duration: 1300,
+          duration: motionDuration(900),
           essential: true,
         });
       },
@@ -941,7 +1033,7 @@ export function ManhattanExperience() {
       center: [next.longitude, next.latitude],
       zoom,
       pitch: 60,
-      duration: 1100,
+      duration: motionDuration(760),
       essential: true,
     });
   };
@@ -949,6 +1041,7 @@ export function ManhattanExperience() {
   const selectLandmark = (landmark: Landmark) => {
     updateOrigin(landmark.origin, `${landmark.name}, ${landmark.neighborhood}`);
     flyToOrigin(landmark.origin, landmark.zoom);
+    setActiveMode("walk");
   };
 
   const previewRoute = useCallback(
@@ -984,11 +1077,11 @@ export function ManhattanExperience() {
         {
           padding:
             window.innerWidth < 820
-              ? { top: 100, right: 40, bottom: 340, left: 40 }
-              : { top: 140, right: 410, bottom: 180, left: 390 },
+              ? { top: 84, right: 28, bottom: 310, left: 28 }
+              : { top: 112, right: 380, bottom: 148, left: 96 },
           pitch: 58,
           maxZoom: 16,
-          duration: 1200,
+          duration: motionDuration(820),
           essential: true,
         },
       );
@@ -1006,6 +1099,8 @@ export function ManhattanExperience() {
     }).slice(0, 3);
     setResults(ranked);
     setShowResults(true);
+    setSelectedBuilding(null);
+    setActiveMode(null);
     if (ranked[0]) previewRoute(ranked[0]);
   };
 
@@ -1015,7 +1110,20 @@ export function ManhattanExperience() {
       bearing: solar.azimuth,
       pitch: 72,
       zoom: 14,
-      duration: 1100,
+      duration: motionDuration(760),
+      essential: true,
+    });
+  };
+
+  const focusArchitectureDetail = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    setArchitectureDetail("detail");
+    map.easeTo({
+      center: map.getCenter(),
+      zoom: Math.max(16.1, map.getZoom()),
+      pitch: 67,
+      duration: motionDuration(820),
       essential: true,
     });
   };
@@ -1025,13 +1133,29 @@ export function ManhattanExperience() {
     "--water": palette.water,
     "--solar": palette.light,
   } as React.CSSProperties;
+  const solarExposure =
+    solar.elevation <= 0
+      ? "After dark"
+      : solar.elevation < 12
+        ? "Long-shadow light"
+        : solar.elevation < 32
+          ? "Directional daylight"
+          : "High, even daylight";
 
   return (
     <main
-      className={showResults ? "experience results-open" : "experience"}
+      className={[
+        "experience",
+        showResults || selectedBuilding ? "inspector-open" : "",
+        activeMode ? "instrument-open" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={experienceStyle}
       data-sun-mode="world-space"
       data-basemap={basemap?.mode ?? "loading"}
+      data-active-instrument={activeMode ?? "none"}
+      data-architecture-detail={architectureDetail}
     >
       <section className="map-stage" aria-label="Interactive 3D map of Manhattan">
         <div
@@ -1041,43 +1165,100 @@ export function ManhattanExperience() {
         />
         <div className="map-vignette" aria-hidden="true" />
 
-        <header className="topbar">
-          <a className="brand" href="#" aria-label="Sighted home">
-            <span className="brand-mark">
-              <Sun size={15} strokeWidth={2.2} />
-            </span>
-            <span className="brand-name">Sighted</span>
-            <span className="brand-edition">Manhattan / 01</span>
-          </a>
-          <div className="place-context">
-            <span>NYC / Manhattan</span>
-            <i />
-            <strong>Solar atlas</strong>
+        <ExperienceModeRail
+          activeMode={activeMode}
+          onModeChange={(mode) =>
+            setActiveMode((current) => (current === mode ? null : mode))
+          }
+          onAbout={() => setShowHowItWorks(true)}
+        />
+
+        <header className="scene-masthead">
+          <div>
+            <strong>Sighted</strong>
+            <span>Manhattan solar atlas</span>
           </div>
-          <button
-            className="ghost-button"
-            type="button"
-            onClick={() => setShowHowItWorks(true)}
-          >
-            <Info size={15} />
-            About
-          </button>
+          <span>Live spatial study / 01</span>
         </header>
 
-        <DiscoveryControls
-          selectedIntent={selectedIntent}
-          walkMinutes={walkMinutes}
-          locationMessage={locationMessage}
-          onIntentChange={setSelectedIntent}
-          onWalkMinutesChange={setWalkMinutes}
-          onLocate={locate}
-          onResetOrigin={() => {
-            updateOrigin(DEFAULT_ORIGIN, "Demo start: Greenwich Village");
-            flyToOrigin(DEFAULT_ORIGIN, 14.8);
-          }}
-          onSelectLandmark={selectLandmark}
-          onDiscover={discover}
-        />
+        {activeMode === "place" || activeMode === "walk" ? (
+          <DiscoveryControls
+            mode={activeMode}
+            selectedIntent={selectedIntent}
+            walkMinutes={walkMinutes}
+            locationMessage={locationMessage}
+            onIntentChange={setSelectedIntent}
+            onWalkMinutesChange={setWalkMinutes}
+            onLocate={locate}
+            onResetOrigin={() => {
+              updateOrigin(DEFAULT_ORIGIN, "Demo start: Greenwich Village");
+              flyToOrigin(DEFAULT_ORIGIN, 14.8);
+              setActiveMode("walk");
+            }}
+            onSelectLandmark={selectLandmark}
+            onDiscover={discover}
+            onClose={() => setActiveMode(null)}
+          />
+        ) : null}
+
+        {activeMode === "light" ? (
+          <aside
+            className="instrument-sheet light-sheet"
+            aria-label="Light controls"
+          >
+            <header className="instrument-heading">
+              <div>
+                <span>03 / Light</span>
+                <h2>Move through the day.</h2>
+              </div>
+              <button
+                type="button"
+                className="sheet-close"
+                aria-label="Close light controls"
+                onClick={() => setActiveMode(null)}
+              >
+                <X size={16} />
+              </button>
+            </header>
+            <p className="instrument-copy">
+              The sun is fixed in world space. Drag the orbital ribbon to move
+              Manhattan beneath it and expose changing shadows.
+            </p>
+            <dl className="light-data">
+              <div>
+                <dt>Altitude</dt>
+                <dd>{Math.round(solar.elevation)}°</dd>
+              </div>
+              <div>
+                <dt>Bearing</dt>
+                <dd>{Math.round(solar.azimuth)}°</dd>
+              </div>
+              <div>
+                <dt>Reading</dt>
+                <dd>{solarExposure}</dd>
+              </div>
+            </dl>
+            <button
+              className="focus-detail"
+              type="button"
+              onClick={orientTowardSun}
+            >
+              <Sun size={15} />
+              Face the simulated sun
+            </button>
+          </aside>
+        ) : null}
+
+        {activeMode === "architecture" ? (
+          <ArchitectureControls
+            detail={architectureDetail}
+            modeledBuildings={manifest?.featureCount ?? null}
+            modeledTiers={manifest?.tierFeatureCount ?? null}
+            onDetailChange={setArchitectureDetail}
+            onFocusDetail={focusArchitectureDetail}
+            onClose={() => setActiveMode(null)}
+          />
+        ) : null}
 
         <div
           className="scene-status"
@@ -1099,89 +1280,24 @@ export function ManhattanExperience() {
           <span>{Math.abs(origin.longitude).toFixed(3)}° W</span>
         </div>
 
-        <section className="sun-console" aria-label="Sunlight time controls">
-          <div className="sun-readout">
-            <span className="sun-icon">
-              <Sun size={18} />
-            </span>
-            <div>
-              <span>Solar time / Manhattan</span>
-              <strong>{formatManhattanTime(solar.date)}</strong>
-            </div>
-          </div>
-
-          <button
-            className="play-button"
-            type="button"
-            aria-label={isPlaying ? "Pause sunlight animation" : "Play sunlight animation"}
-            aria-pressed={isPlaying}
-            onClick={() => setIsPlaying((current) => !current)}
-          >
-            {isPlaying ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-          </button>
-
-          <div className="timeline">
-            <div className="timeline-labels">
-              <span>6 AM</span>
-              <span className="solar-detail">
-                {solar.elevation > 0
-                  ? `${Math.round(solar.elevation)}° elevation · ${Math.round(
-                      solar.azimuth,
-                    )}° azimuth`
-                  : "Sun below the horizon"}
-              </span>
-              <span>10 PM</span>
-            </div>
-            <input
-              type="range"
-              min="360"
-              max="1320"
-              step="5"
-              value={timeMinutes}
-              onChange={(event) => {
-                setIsPlaying(false);
-                setTimeMinutes(Number(event.target.value));
-              }}
-              aria-label="Simulated Manhattan time"
-            />
-          </div>
-
-          <div className="scene-presets" aria-label="Light scene presets">
-            {SCENE_PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                className={Math.abs(timeMinutes - preset.minutes) < 20 ? "active" : ""}
-                onClick={() => {
-                  setIsPlaying(false);
-                  setTimeMinutes(preset.minutes);
-                }}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            className="now-button"
-            type="button"
-            onClick={() => {
-              setIsPlaying(false);
-              setTimeMinutes(getManhattanMinutesNow());
-            }}
-          >
-            Now
-          </button>
-          <button
-            className="sun-view-button"
-            type="button"
-            aria-label="Orient map toward the sun"
-            onClick={orientTowardSun}
-          >
-            <Sun size={14} />
-            <span>View sun</span>
-          </button>
-        </section>
+        <SolarOrbit
+          timeMinutes={timeMinutes}
+          formattedTime={formatManhattanTime(solar.date)}
+          elevation={solar.elevation}
+          azimuth={solar.azimuth}
+          isPlaying={isPlaying}
+          presets={SCENE_PRESETS}
+          onTimeChange={(minutes) => {
+            setIsPlaying(false);
+            setTimeMinutes(minutes);
+          }}
+          onTogglePlaying={() => setIsPlaying((current) => !current)}
+          onNow={() => {
+            setIsPlaying(false);
+            setTimeMinutes(getManhattanMinutesNow());
+          }}
+          onOrientTowardSun={orientTowardSun}
+        />
 
         {selectedVenue ? (
           <div className="route-summary" aria-live="polite">
@@ -1205,7 +1321,7 @@ export function ManhattanExperience() {
 
         {showResults ? (
           <section
-            className="results-panel"
+            className="context-inspector results-panel"
             aria-label="Places in the light"
             data-testid="discovery-results"
           >
@@ -1255,6 +1371,14 @@ export function ManhattanExperience() {
               ))}
             </div>
           </section>
+        ) : null}
+
+        {selectedBuilding && !showResults ? (
+          <BuildingInspector
+            building={selectedBuilding}
+            solarExposure={solarExposure}
+            onClose={() => setSelectedBuilding(null)}
+          />
         ) : null}
       </section>
 
