@@ -32,6 +32,11 @@ describe("demand-driven rendering architecture", () => {
     );
     expect(source).toContain(".slice(0, 140)");
     expect(source).toContain("maxTileCacheSize: 36");
+    expect(source).toContain('minzoom: 15.6');
+    expect(source.match(/id: "manhattan-building-tiers"/g)).toHaveLength(1);
+    expect(
+      source.match(/id: "manhattan-building-facade-rhythm"/g),
+    ).toHaveLength(1);
   });
 
   it("keeps the interface rectilinear outside semantic circular controls", async () => {

@@ -47,11 +47,16 @@ import {
   getManhattanMinutesNow,
   getSolarPosition,
 } from "../lib/solar";
+import {
+  FACADE_PATTERNS,
+  getArchitectureColorExpression,
+} from "../lib/architecture";
 import { SUN_ANCHOR, WorldSunLayer } from "../lib/world-sun";
 import { DiscoveryControls } from "./DiscoveryControls";
 
 type DataManifest = {
   featureCount: number;
+  tierFeatureCount?: number;
   tileCount: number;
   tileBytes: number;
   generatedAt: string;
@@ -295,6 +300,7 @@ export function ManhattanExperience() {
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const destinationMarkerRef = useRef<maplibregl.Marker | null>(null);
   const worldSunRef = useRef<WorldSunLayer | null>(null);
+  const hoveredBuildingIdRef = useRef<number | string | null>(null);
   const originRef = useRef<Origin>(DEFAULT_ORIGIN);
   const shadowRefreshRef = useRef<() => void>(() => undefined);
   const [origin, setOrigin] = useState<Origin>(DEFAULT_ORIGIN);
@@ -529,6 +535,7 @@ export function ManhattanExperience() {
         minzoom: 11,
         maxzoom: 16,
         bounds: MANHATTAN_BOUNDS.flat() as [number, number, number, number],
+        promoteId: "id",
         attribution:
           "NYC OTI Building Footprints · NYC Planning Borough Boundaries",
       });
@@ -558,17 +565,124 @@ export function ManhattanExperience() {
           paint: {
             "fill-extrusion-height": [
               "*",
-              ["coalesce", ["get", "height_ft"], 24],
+              ["coalesce", ["get", "body_height_ft"], ["get", "height_ft"], 24],
               0.3048,
             ],
             "fill-extrusion-base": 0,
-            "fill-extrusion-color": INITIAL_PALETTE.building,
+            "fill-extrusion-color": getArchitectureColorExpression(
+              INITIAL_PALETTE.building,
+              INITIAL_PALETTE.buildingTop,
+            ),
             "fill-extrusion-opacity": 0.96,
             "fill-extrusion-vertical-gradient": true,
           },
         },
         firstLabelLayerId,
       );
+      map.addLayer(
+        {
+          id: "manhattan-building-tiers",
+          type: "fill-extrusion",
+          source: "nyc-buildings",
+          "source-layer": "building-tiers",
+          minzoom: 14.2,
+          paint: {
+            "fill-extrusion-height": [
+              "*",
+              ["coalesce", ["get", "tier_height_ft"], 0],
+              0.3048,
+            ],
+            "fill-extrusion-base": [
+              "*",
+              ["coalesce", ["get", "tier_base_ft"], 0],
+              0.3048,
+            ],
+            "fill-extrusion-color": getArchitectureColorExpression(
+              INITIAL_PALETTE.building,
+              INITIAL_PALETTE.buildingTop,
+              true,
+            ),
+            "fill-extrusion-opacity": 0.98,
+            "fill-extrusion-vertical-gradient": true,
+          },
+        },
+        firstLabelLayerId,
+      );
+
+      for (const [name, image] of Object.entries(FACADE_PATTERNS)) {
+        if (!map.hasImage(name)) map.addImage(name, image);
+      }
+      map.addLayer(
+        {
+          id: "manhattan-building-facade-rhythm",
+          type: "fill-extrusion",
+          source: "nyc-buildings",
+          "source-layer": "buildings",
+          minzoom: 15.6,
+          paint: {
+            "fill-extrusion-height": [
+              "*",
+              ["coalesce", ["get", "body_height_ft"], ["get", "height_ft"], 24],
+              0.3048,
+            ],
+            "fill-extrusion-base": 0.02,
+            "fill-extrusion-pattern": [
+              "match",
+              ["coalesce", ["get", "era"], "unknown"],
+              "prewar",
+              "facade-prewar",
+              "midcentury",
+              "facade-midcentury",
+              "late20",
+              "facade-late20",
+              "contemporary",
+              "facade-contemporary",
+              "facade-midcentury",
+            ],
+            "fill-extrusion-opacity": 0.24,
+            "fill-extrusion-vertical-gradient": false,
+          },
+        },
+        firstLabelLayerId,
+      );
+
+      map.on("mousemove", "manhattan-buildings-3d", (event) => {
+        const id = event.features?.[0]?.id;
+        if (id === undefined || id === null) return;
+        if (
+          hoveredBuildingIdRef.current !== null &&
+          hoveredBuildingIdRef.current !== id
+        ) {
+          map.setFeatureState(
+            {
+              source: "nyc-buildings",
+              sourceLayer: "buildings",
+              id: hoveredBuildingIdRef.current,
+            },
+            { hover: false },
+          );
+        }
+        hoveredBuildingIdRef.current = id;
+        map.setFeatureState(
+          { source: "nyc-buildings", sourceLayer: "buildings", id },
+          { hover: true },
+        );
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "manhattan-buildings-3d", () => {
+        if (hoveredBuildingIdRef.current !== null) {
+          map.setFeatureState(
+            {
+              source: "nyc-buildings",
+              sourceLayer: "buildings",
+              id: hoveredBuildingIdRef.current,
+            },
+            { hover: false },
+          );
+        }
+        hoveredBuildingIdRef.current = null;
+        map.getCanvas().style.cursor = "";
+      });
 
       const worldSun = new WorldSunLayer();
       worldSunRef.current = worldSun;
@@ -726,7 +840,16 @@ export function ManhattanExperience() {
     map.setPaintProperty(
       "manhattan-buildings-3d",
       "fill-extrusion-color",
-      palette.building,
+      getArchitectureColorExpression(palette.building, palette.buildingTop),
+    );
+    map.setPaintProperty(
+      "manhattan-building-tiers",
+      "fill-extrusion-color",
+      getArchitectureColorExpression(
+        palette.building,
+        palette.buildingTop,
+        true,
+      ),
     );
     map.setPaintProperty(
       "manhattan-building-footprints",
