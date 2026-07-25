@@ -37,6 +37,18 @@ export type WalkingRoute = {
   };
 };
 
+export type RouteStepCollection = {
+  type: "FeatureCollection";
+  features: Array<{
+    type: "Feature";
+    properties: { sequence: number };
+    geometry: {
+      type: "Point";
+      coordinates: [number, number];
+    };
+  }>;
+};
+
 export const MANHATTAN_LANDMARKS: Landmark[] = [
   {
     name: "World Trade Center",
@@ -251,6 +263,28 @@ export const buildWalkingRoute = (
     geometry: { type: "LineString", coordinates },
   };
 };
+
+export const buildRouteSteps = (
+  route: WalkingRoute,
+): RouteStepCollection => ({
+  type: "FeatureCollection",
+  features: route.geometry.coordinates
+    .slice(0, -1)
+    .map((coordinate, index) => {
+      const next = route.geometry.coordinates[index + 1];
+      return {
+        type: "Feature" as const,
+        properties: { sequence: index + 1 },
+        geometry: {
+          type: "Point" as const,
+          coordinates: [
+            (coordinate[0] + next[0]) / 2,
+            (coordinate[1] + next[1]) / 2,
+          ] as [number, number],
+        },
+      };
+    }),
+});
 
 const angularDifference = (left: number, right: number) => {
   const difference = Math.abs(left - right) % 360;

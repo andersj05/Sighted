@@ -48,6 +48,9 @@ jobs:
       - name: Build production application
         run: npm run build
 
+      - name: Enforce performance budgets
+        run: npm run test:performance
+
       - name: Smoke-test rendered production HTML
         run: npm run test:smoke
 

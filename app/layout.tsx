@@ -10,10 +10,10 @@ export async function generateMetadata(): Promise<Metadata> {
     requestHeaders.get("x-forwarded-proto") ??
     (host?.startsWith("localhost") ? "http" : "https");
   const base = new URL(`${protocol}://${host ?? "localhost:3000"}`);
-  const title = "Sighted — Find your place in the light";
+  const title = "Sighted — Manhattan in the right light";
   const description =
     "A sunlight-aware 3D Manhattan experience for discovering places by atmosphere, walking distance, and time of day.";
-  const image = new URL("/og.png", base).href;
+  const image = new URL("/og-editorial.webp", base).href;
 
   return {
     metadataBase: base,

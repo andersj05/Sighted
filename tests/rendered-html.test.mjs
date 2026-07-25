@@ -31,7 +31,7 @@ test("server-renders the Sighted application shell", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>Sighted — Find your place in the light<\/title>/i);
+  assert.match(html, /<title>Sighted.*Manhattan in the right light<\/title>/i);
   assert.match(html, /Preparing Manhattan in the light/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape/);
 });

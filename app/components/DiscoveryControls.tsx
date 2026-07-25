@@ -61,9 +61,9 @@ export function DiscoveryControls({
   return (
     <aside className="control-panel" aria-label="Discovery controls">
       <div className="panel-intro">
-        <span className="eyebrow">Sun-led discovery</span>
-        <h1>Where should we go next?</h1>
-        <p>Choose a feeling. Sighted finds the best light within reach.</p>
+        <span className="eyebrow">Manhattan field guide / 01</span>
+        <h1>Find the city at its best hour.</h1>
+        <p>Set a mood, a walking range, and a moment in the sun.</p>
       </div>
 
       <form className="search-wrap" role="search" onSubmit={submitSearch}>
@@ -72,7 +72,7 @@ export function DiscoveryControls({
           <input
             role="combobox"
             aria-label="Search a Manhattan landmark"
-            placeholder="Search a landmark"
+            placeholder="Street, landmark, neighborhood"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -108,9 +108,14 @@ export function DiscoveryControls({
       ) : null}
 
       <div className="origin-actions">
-        <button className="primary-action" type="button" onClick={onLocate}>
+        <button
+          className="primary-action"
+          type="button"
+          aria-label="Locate me"
+          onClick={onLocate}
+        >
           <LocateFixed size={16} />
-          Locate me
+          Use my position
         </button>
         <button
           className="icon-action"
@@ -127,8 +132,8 @@ export function DiscoveryControls({
       </div>
 
       <div className="field-header">
-        <span>Atmosphere</span>
-        <span className="step-index">Pick one</span>
+        <span>01 / Atmosphere</span>
+        <span className="step-index">Choose one</span>
       </div>
       <div className="chip-grid">
         {intents.map((intent) => (
@@ -140,14 +145,18 @@ export function DiscoveryControls({
             key={intent}
             onClick={() => onIntentChange(intent)}
             aria-pressed={selectedIntent === intent}
+            aria-label={intent}
           >
-            {intent}
+            <span className="intent-index">
+              {String(intents.indexOf(intent) + 1).padStart(2, "0")}
+            </span>
+            <span>{intent}</span>
           </button>
         ))}
       </div>
 
       <div className="field-header walk-header">
-        <span>Walking radius</span>
+        <span>02 / Walking range</span>
         <strong>{walkMinutes} min</strong>
       </div>
       <input
@@ -165,8 +174,13 @@ export function DiscoveryControls({
         <span>30 min</span>
       </div>
 
-      <button className="discover-button" type="button" onClick={onDiscover}>
-        Find places in the light
+      <button
+        className="discover-button"
+        type="button"
+        aria-label="Find places in the light"
+        onClick={onDiscover}
+      >
+        Search the light map
         <Navigation size={16} fill="currentColor" />
       </button>
     </aside>

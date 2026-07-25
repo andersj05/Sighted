@@ -106,7 +106,7 @@ test("renders an idle 3D Manhattan scene and completes the route flow", async ({
     .click();
   await expect(page.getByTestId("discovery-results")).toBeVisible();
   await expect(page.locator(".result-card")).toHaveCount(3);
-  await expect(page.locator(".route-summary")).toContainText("Walking preview");
+  await expect(page.locator(".route-summary")).toContainText("Route study");
   await expect(page.locator(".destination-marker")).toBeVisible();
 
   await page.getByRole("button", { name: /About/i }).click();
@@ -131,6 +131,9 @@ test("renders an idle 3D Manhattan scene and completes the route flow", async ({
     .click();
   await page.getByRole("button", { name: "Now" }).click();
   await expect(timeSlider).not.toHaveValue("720");
+  await page
+    .getByRole("button", { name: "Orient map toward the sun" })
+    .click();
   expect(pageErrors).toEqual([]);
 });
 
@@ -154,5 +157,5 @@ test("keeps discovery and route controls usable on mobile", async ({
     .getByRole("button", { name: /Find places in the light/i })
     .click();
   await expect(page.getByTestId("discovery-results")).toBeVisible();
-  await expect(page.locator(".route-summary")).toContainText("Walking preview");
+  await expect(page.locator(".route-summary")).toContainText("Route study");
 });
