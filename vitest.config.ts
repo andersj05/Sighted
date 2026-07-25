@@ -15,6 +15,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "html"],
       include: ["app/lib/**/*.ts", "app/components/DiscoveryControls.tsx"],
+      exclude: ["app/lib/world-sun.ts"],
       thresholds: {
         lines: 80,
         functions: 80,

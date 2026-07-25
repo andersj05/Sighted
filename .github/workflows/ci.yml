@@ -42,6 +42,19 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      - name: Restore generated Manhattan data
+        id: building-data
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/manhattan-buildings.geojson
+            public/data/manhattan-buildings
+          key: manhattan-buildings-v2-${{ hashFiles('scripts/build-manhattan-buildings.mjs', 'scripts/lib/building-enrichment.mjs') }}
+
+      - name: Generate Manhattan building tiles
+        if: steps.building-data.outputs.cache-hit != 'true'
+        run: npm run data:buildings
+
       - name: Run unit, component, and integration coverage
         run: npm run test:coverage
 
@@ -89,7 +102,7 @@ jobs:
           path: |
             .cache/manhattan-buildings.geojson
             public/data/manhattan-buildings
-          key: manhattan-buildings-v1-${{ hashFiles('scripts/build-manhattan-buildings.mjs') }}
+          key: manhattan-buildings-v2-${{ hashFiles('scripts/build-manhattan-buildings.mjs', 'scripts/lib/building-enrichment.mjs') }}
 
       - name: Generate Manhattan building tiles
         if: steps.building-data.outputs.cache-hit != 'true'
