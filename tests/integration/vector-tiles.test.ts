@@ -16,6 +16,9 @@ describe("bundled Manhattan vector tiles", () => {
       ),
     );
     expect(manifest.featureCount).toBeGreaterThan(40_000);
+    expect(manifest.architecturalModel.version).toBe(2);
+    expect(manifest.roofDetailCount).toBeGreaterThan(1_000);
+    expect(manifest.setbackTierCount).toBeGreaterThan(1_000);
     expect(manifest.tileCount).toBeGreaterThan(1_000);
     expect(manifest.bounds).toEqual([-74.0479, 40.6829, -73.9067, 40.882]);
 
@@ -47,6 +50,9 @@ describe("bundled Manhattan vector tiles", () => {
     expect(building).toHaveProperty("era");
     expect(building).toHaveProperty("material");
     expect(building).toHaveProperty("floor_count");
+    expect(building).toHaveProperty("style_family");
+    expect(building).toHaveProperty("facade_rhythm");
+    expect(building).toHaveProperty("roof_feature");
   });
 
   it("ships close-range setback geometry only in neighborhood tiles", async () => {
@@ -64,5 +70,9 @@ describe("bundled Manhattan vector tiles", () => {
     expect(Number(tiers.feature(0).properties.tier_height_ft)).toBeGreaterThan(
       Number(tiers.feature(0).properties.tier_base_ft),
     );
+    const details = Array.from({ length: tiers.length }, (_, index) =>
+      tiers.feature(index),
+    ).filter((feature) => feature.properties.detail_kind);
+    expect(details.length).toBeGreaterThan(0);
   });
 });

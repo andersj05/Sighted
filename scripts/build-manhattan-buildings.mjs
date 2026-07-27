@@ -164,15 +164,29 @@ const buildTiles = async (collection) => {
     generatedAt: new Date().toISOString(),
     featureCount: enriched.buildings.features.length,
     tierFeatureCount: enriched.tiers.features.length,
+    setbackTierCount: enriched.stats.setbackTierCount,
+    roofDetailCount: enriched.stats.roofDetailCount,
     tileCount,
     tileBytes: byteCount,
     minZoom: MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     bounds: MANHATTAN_BOUNDS,
     architecturalModel: {
-      version: 1,
-      levels: ["official-massing", "era-material", "procedural-setbacks"],
+      version: 2,
+      levels: [
+        "official-massing",
+        "inferred-style-family",
+        "facade-window-rhythm",
+        "procedural-setbacks",
+        "procedural-rooftop-details",
+      ],
       preservesOfficialRoofHeight: true,
+      interpretiveFields: [
+        "style_family",
+        "facade_rhythm",
+        "material",
+        "roof_feature",
+      ],
     },
   };
   await writeFile(

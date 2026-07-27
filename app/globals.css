@@ -647,6 +647,10 @@ input:focus-visible {
 
 /* Light and architecture instruments */
 
+.architecture-sheet {
+  width: min(334px, calc(100vw - 120px));
+}
+
 .light-data,
 .architecture-stats,
 .building-data {
@@ -696,23 +700,135 @@ input:focus-visible {
   margin: 18px;
 }
 
+.architecture-sheet .instrument-heading {
+  min-height: 82px;
+  padding-top: 16px;
+  padding-bottom: 14px;
+}
+
+.architecture-sheet .instrument-copy {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.architecture-lens {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.architecture-lens .field-header {
+  padding-top: 13px;
+  padding-bottom: 8px;
+}
+
+.lens-track {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  margin: 0 18px;
+  border: 1px solid var(--rule);
+  background: var(--rule);
+}
+
+.lens-track button {
+  display: flex;
+  min-width: 0;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  background: #0c1214;
+  color: var(--paper-muted);
+  font-family: "IBM Plex Sans Condensed", sans-serif;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 180ms var(--ease-out);
+}
+
+.lens-track button > span {
+  color: var(--paper-dim);
+  font: 7px "IBM Plex Mono", monospace;
+}
+
+.lens-track button:hover {
+  background: #131b1e;
+  color: var(--paper);
+}
+
+.lens-track button.active {
+  background: rgba(241, 188, 97, 0.1);
+  color: var(--signal);
+  box-shadow: inset 0 -2px var(--signal);
+}
+
+.architecture-legend {
+  display: flex;
+  min-height: 22px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 11px;
+  padding: 8px 18px 0;
+}
+
+.architecture-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--paper-dim);
+  font: 7px "IBM Plex Mono", monospace;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.architecture-legend i {
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.architecture-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px 0;
+  color: var(--paper-muted);
+  font: 8px "IBM Plex Mono", monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.architecture-detail-header small {
+  color: var(--paper-dim);
+  font-size: 7px;
+  letter-spacing: 0;
+}
+
 .detail-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1px;
-  margin: 18px;
+  margin: 9px 18px 14px;
   border: 1px solid var(--rule);
   background: var(--rule);
 }
 
 .detail-switch button {
   display: grid;
-  min-height: 104px;
+  min-height: 76px;
   align-content: start;
-  gap: 7px;
-  padding: 13px;
+  gap: 5px;
+  padding: 11px;
+  border: 0;
   background: #0c1214;
   color: var(--paper-muted);
+  font-family: "IBM Plex Sans Condensed", sans-serif;
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
   transition:
@@ -747,7 +863,7 @@ input:focus-visible {
 }
 
 .architecture-stats div {
-  padding: 13px 0;
+  padding: 10px 0;
 }
 
 .architecture-stats div + div {
@@ -762,11 +878,23 @@ input:focus-visible {
 }
 
 .data-caveat {
-  display: block;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   padding: 0 18px 18px;
   color: var(--paper-dim);
   font-size: 8px;
   line-height: 1.45;
+}
+
+.architecture-sheet .focus-detail {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.architecture-sheet .data-caveat {
+  padding-bottom: 12px;
+  font-size: 7.5px;
 }
 
 /* Scene telemetry */
@@ -1307,10 +1435,13 @@ input:focus-visible {
 
 .building-glyph {
   position: relative;
-  display: grid;
+  display: flex;
   height: 125px;
-  place-items: center;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
   overflow: hidden;
+  padding: 15px 18px 0;
   border-bottom: 1px solid var(--rule);
   color: var(--signal);
   background:
@@ -1319,13 +1450,78 @@ input:focus-visible {
   background-size: 18px 18px;
 }
 
-.building-glyph span {
+.building-section {
+  position: relative;
+  width: 94px;
+  height: 98px;
+  border: 1px solid color-mix(in srgb, var(--signal) 58%, transparent);
+  border-bottom: 0;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--signal) 12%, #0b1012),
+    #0b1012 62%
+  );
+  box-shadow: 10px 0 0 rgba(255, 255, 255, 0.025);
+}
+
+.building-roof {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 3px;
-  min-height: 12px;
-  background: var(--signal);
+  top: -11px;
+  left: 23px;
+  width: 46px;
+  height: 11px;
+  border: 1px solid color-mix(in srgb, var(--signal) 50%, transparent);
+  border-bottom: 0;
+  background: #0b1012;
+}
+
+.building-window-matrix {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 9px;
+  padding: 15px 13px;
+}
+
+.building-window-matrix i {
+  height: 6px;
+  border: 1px solid color-mix(in srgb, var(--signal) 45%, transparent);
+  background: color-mix(in srgb, var(--signal) 18%, transparent);
+}
+
+.building-glyph[data-era="midcentury"] .building-window-matrix {
+  gap: 6px 4px;
+}
+
+.building-glyph[data-era="midcentury"] .building-window-matrix i,
+.building-glyph[data-era="late20"] .building-window-matrix i {
+  height: 8px;
+  background: color-mix(in srgb, #9fc2d4 22%, transparent);
+}
+
+.building-glyph[data-era="contemporary"] .building-window-matrix {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 10px;
+}
+
+.building-glyph[data-era="contemporary"] .building-window-matrix i {
+  height: 10px;
+  border-color: rgba(197, 221, 225, 0.28);
+  background: rgba(197, 221, 225, 0.14);
+}
+
+.building-height {
+  display: flex;
+  min-width: 76px;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 13px;
+  color: var(--paper-dim);
+}
+
+.building-height strong {
+  color: var(--paper);
+  font: 14px "IBM Plex Mono", monospace;
 }
 
 .building-data {
@@ -1740,6 +1936,10 @@ input:focus-visible {
     width: auto;
     max-height: min(58dvh, 500px);
     animation-name: mobile-sheet-enter;
+  }
+
+  .instrument-sheet.architecture-sheet {
+    max-height: min(42dvh, 390px);
   }
 
   @keyframes mobile-sheet-enter {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyBuilding,
   createBuildingTiers,
+  createRoofDetails,
   enrichBuildingCollection,
 } from "../../scripts/lib/building-enrichment.mjs";
 
@@ -40,6 +41,8 @@ describe("building architectural enrichment", () => {
       roofline: "setback",
       tier_count: 1,
       ground_ft: 18,
+      style_family: "setback-deco",
+      facade_rhythm: "vertical-tower-bays",
     });
     expect(first.floor_count).toBe(20);
     expect(["brick", "limestone", "terracotta"]).toContain(first.material);
@@ -66,6 +69,29 @@ describe("building architectural enrichment", () => {
     );
   });
 
+  it("creates deterministic, compact rooftop silhouettes above official massing", () => {
+    const properties = classifyBuilding({
+      id: 6,
+      height_ft: 120,
+      year: 1910,
+    });
+    const details = createRoofDetails(
+      { type: "Feature", properties, geometry: square },
+      properties,
+    );
+
+    expect(properties.roof_feature).toBe("water-tower");
+    expect(details).toHaveLength(1);
+    expect(details[0].properties).toMatchObject({
+      parent_id: 6,
+      detail_kind: "water-tower",
+      tier_base_ft: 125,
+      tier_height_ft: 139,
+      material: "wood",
+    });
+    expect(details[0].geometry.coordinates[0]).toHaveLength(11);
+  });
+
   it("emits one enriched building layer and a separate close-range tier layer", () => {
     const result = enrichBuildingCollection({
       type: "FeatureCollection",
@@ -84,11 +110,18 @@ describe("building architectural enrichment", () => {
     });
 
     expect(result.buildings.features).toHaveLength(2);
-    expect(result.tiers.features).toHaveLength(1);
+    expect(result.tiers.features).toHaveLength(2);
     expect(result.buildings.features[0].properties).toMatchObject({
       body_height_ft: 167.2,
       roofline: "setback",
     });
     expect(result.tiers.features[0].properties.parent_id).toBe(11);
+    expect(result.tiers.features[1].properties.detail_kind).toBe(
+      "mechanical-penthouse",
+    );
+    expect(result.stats).toEqual({
+      setbackTierCount: 1,
+      roofDetailCount: 1,
+    });
   });
 });

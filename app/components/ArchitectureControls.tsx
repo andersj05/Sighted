@@ -1,26 +1,38 @@
 "use client";
 
-import { Focus, X } from "lucide-react";
+import { Focus, ScanLine, X } from "lucide-react";
+import {
+  ARCHITECTURE_LEGENDS,
+  ARCHITECTURE_LENSES,
+  type ArchitectureLens,
+} from "../lib/architecture";
 
 export type ArchitectureDetail = "massing" | "detail";
 
 type ArchitectureControlsProps = {
   detail: ArchitectureDetail;
+  lens: ArchitectureLens;
   modeledBuildings: number | null;
-  modeledTiers: number | null;
+  modeledDetails: number | null;
   onDetailChange: (detail: ArchitectureDetail) => void;
+  onLensChange: (lens: ArchitectureLens) => void;
   onFocusDetail: () => void;
   onClose: () => void;
 };
 
 export function ArchitectureControls({
   detail,
+  lens,
   modeledBuildings,
-  modeledTiers,
+  modeledDetails,
   onDetailChange,
+  onLensChange,
   onFocusDetail,
   onClose,
 }: ArchitectureControlsProps) {
+  const legend = ARCHITECTURE_LEGENDS[lens];
+  const activeLens = ARCHITECTURE_LENSES.find((option) => option.id === lens);
+
   return (
     <aside
       className="instrument-sheet architecture-sheet"
@@ -29,7 +41,7 @@ export function ArchitectureControls({
       <header className="instrument-heading">
         <div>
           <span>04 / Architecture</span>
-          <h2>Read the city by form.</h2>
+          <h2>Read the city’s character.</h2>
         </div>
         <button
           type="button"
@@ -42,10 +54,51 @@ export function ArchitectureControls({
       </header>
 
       <p className="instrument-copy">
-        Official roof heights and footprints become stepped silhouettes at
-        street scale. Facade rhythm and material are clearly marked as inferred.
+        Move close to reveal inferred window rhythms and roof silhouettes over
+        official NYC massing.
       </p>
 
+      <section
+        className="architecture-lens"
+        aria-labelledby="architecture-lens-label"
+      >
+        <div className="field-header">
+          <span id="architecture-lens-label">Architecture lens</span>
+          <strong>{activeLens?.label}</strong>
+        </div>
+        <div className="lens-track" role="group" aria-label="Architecture lens">
+          {ARCHITECTURE_LENSES.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={option.id === lens ? "active" : ""}
+              aria-label={`View buildings by ${option.label.toLowerCase()}`}
+              aria-pressed={option.id === lens}
+              onClick={() => onLensChange(option.id)}
+            >
+              <span>{option.index}</span>
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <div className="architecture-legend" aria-live="polite">
+          {legend.map((item) => (
+            <span key={item.label}>
+              <i style={{ backgroundColor: item.color }} />
+              {item.label}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <div className="architecture-detail-header">
+        <span>Geometry</span>
+        <small>
+          {detail === "detail"
+            ? "Progressive detail on"
+            : "City massing only"}
+        </small>
+      </div>
       <div className="detail-switch" role="group" aria-label="Building detail">
         <button
           type="button"
@@ -56,7 +109,7 @@ export function ArchitectureControls({
         >
           <span>01</span>
           Massing
-          <small>Fast / city scale</small>
+          <small>Official footprint + height</small>
         </button>
         <button
           type="button"
@@ -66,8 +119,8 @@ export function ArchitectureControls({
           onClick={() => onDetailChange("detail")}
         >
           <span>02</span>
-          Detail
-          <small>Tiers / facade cadence</small>
+          Street detail
+          <small>Windows + roof silhouettes</small>
         </button>
       </div>
 
@@ -77,17 +130,19 @@ export function ArchitectureControls({
           <dd>{modeledBuildings?.toLocaleString() ?? "—"}</dd>
         </div>
         <div>
-          <dt>Procedural tiers</dt>
-          <dd>{modeledTiers?.toLocaleString() ?? "—"}</dd>
+          <dt>Detail forms</dt>
+          <dd>{modeledDetails?.toLocaleString() ?? "—"}</dd>
         </div>
       </dl>
 
       <button className="focus-detail" type="button" onClick={onFocusDetail}>
-        <Focus size={15} />
-        Enter street detail
+        <ScanLine size={15} />
+        Enter architecture scan
       </button>
       <small className="data-caveat">
-        Select any building to inspect its source and inferred characteristics.
+        <Focus size={11} aria-hidden="true" />
+        Select a building to separate official attributes from the inferred
+        style study.
       </small>
     </aside>
   );
