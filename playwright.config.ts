@@ -2,7 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  timeout: process.env.CI ? 60_000 : 30_000,
+  // GitHub's hosted Chrome uses software WebGL; the full Manhattan journey
+  // remains assertion-bound but needs more wall time than hardware rendering.
+  timeout: process.env.CI ? 120_000 : 30_000,
   expect: { timeout: process.env.CI ? 20_000 : 10_000 },
   fullyParallel: false,
   workers: process.env.CI ? 1 : undefined,
