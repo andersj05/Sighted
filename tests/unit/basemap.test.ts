@@ -26,6 +26,8 @@ describe("street basemap", () => {
       { id: "building-3d", type: "fill-extrusion", source: "test" },
       { id: "road-label", type: "symbol", source: "test" },
       { id: "place-label", type: "symbol", source: "test" },
+      { id: "poi-restaurant", type: "symbol", source: "test" },
+      { id: "poi-shop", type: "symbol", source: "test" },
     ],
   };
 
@@ -35,7 +37,7 @@ describe("street basemap", () => {
     );
   });
 
-  it("keeps streets and labels while removing redundant base buildings", () => {
+  it("keeps streets and place labels while removing buildings and noisy POIs", () => {
     const sanitized = sanitizeBasemapStyle(sourceStyle);
     const layerIds = sanitized.layers.map((layer) => layer.id);
 
@@ -44,10 +46,12 @@ describe("street basemap", () => {
     expect(layerIds).toContain("place-label");
     expect(layerIds).not.toContain("building");
     expect(layerIds).not.toContain("building-3d");
+    expect(layerIds).not.toContain("poi-restaurant");
+    expect(layerIds).not.toContain("poi-shop");
   });
 
   it("does not mutate the provider style", () => {
     sanitizeBasemapStyle(sourceStyle);
-    expect(sourceStyle.layers).toHaveLength(6);
+    expect(sourceStyle.layers).toHaveLength(8);
   });
 });

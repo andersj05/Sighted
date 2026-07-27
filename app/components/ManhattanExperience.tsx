@@ -47,6 +47,7 @@ import {
 import {
   FACADE_PATTERNS,
   getArchitectureColorExpression,
+  type ArchitectureLens,
 } from "../lib/architecture";
 import { SUN_ANCHOR, WorldSunLayer } from "../lib/world-sun";
 import {
@@ -67,6 +68,8 @@ import { SolarOrbit } from "./SolarOrbit";
 type DataManifest = {
   featureCount: number;
   tierFeatureCount?: number;
+  roofDetailCount?: number;
+  setbackTierCount?: number;
   tileCount: number;
   tileBytes: number;
   generatedAt: string;
@@ -344,6 +347,8 @@ export function ManhattanExperience() {
   const [activeMode, setActiveMode] = useState<ExperienceMode | null>("place");
   const [architectureDetail, setArchitectureDetail] =
     useState<ArchitectureDetail>("detail");
+  const [architectureLens, setArchitectureLens] =
+    useState<ArchitectureLens>("ambient");
   const [selectedBuilding, setSelectedBuilding] =
     useState<BuildingSelection | null>(null);
 
@@ -594,6 +599,8 @@ export function ManhattanExperience() {
             "fill-extrusion-color": getArchitectureColorExpression(
               INITIAL_PALETTE.building,
               INITIAL_PALETTE.buildingTop,
+              false,
+              "ambient",
             ),
             "fill-extrusion-opacity": 0.96,
             "fill-extrusion-vertical-gradient": true,
@@ -623,6 +630,7 @@ export function ManhattanExperience() {
               INITIAL_PALETTE.building,
               INITIAL_PALETTE.buildingTop,
               true,
+              "ambient",
             ),
             "fill-extrusion-opacity": 0.98,
             "fill-extrusion-vertical-gradient": true,
@@ -661,7 +669,15 @@ export function ManhattanExperience() {
               "facade-contemporary",
               "facade-midcentury",
             ],
-            "fill-extrusion-opacity": 0.24,
+            "fill-extrusion-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              15.6,
+              0.36,
+              17.2,
+              0.72,
+            ],
             "fill-extrusion-vertical-gradient": false,
           },
         },
@@ -821,6 +837,9 @@ export function ManhattanExperience() {
           era: String(properties.era ?? "unknown"),
           material: String(properties.material ?? "unknown"),
           roofline: String(properties.roofline ?? "flat"),
+          roofFeature: String(properties.roof_feature ?? "none"),
+          styleFamily: String(properties.style_family ?? "unclassified-nyc"),
+          facadeRhythm: String(properties.facade_rhythm ?? "regular-window-grid"),
         });
         setShowResults(false);
         setActiveMode(null);
@@ -881,7 +900,12 @@ export function ManhattanExperience() {
     map.setPaintProperty(
       "manhattan-buildings-3d",
       "fill-extrusion-color",
-      getArchitectureColorExpression(palette.building, palette.buildingTop),
+      getArchitectureColorExpression(
+        palette.building,
+        palette.buildingTop,
+        false,
+        architectureLens,
+      ),
     );
     map.setPaintProperty(
       "manhattan-building-tiers",
@@ -890,6 +914,7 @@ export function ManhattanExperience() {
         palette.building,
         palette.buildingTop,
         true,
+        architectureLens,
       ),
     );
     map.setPaintProperty(
@@ -930,7 +955,13 @@ export function ManhattanExperience() {
     };
 
     return () => window.clearTimeout(timer);
-  }, [mapReady, palette, solar.azimuth, solar.elevation]);
+  }, [
+    architectureLens,
+    mapReady,
+    palette,
+    solar.azimuth,
+    solar.elevation,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1119,10 +1150,11 @@ export function ManhattanExperience() {
     const map = mapRef.current;
     if (!map) return;
     setArchitectureDetail("detail");
+    setActiveMode(null);
     map.easeTo({
       center: map.getCenter(),
-      zoom: Math.max(16.1, map.getZoom()),
-      pitch: 67,
+      zoom: Math.max(17, map.getZoom()),
+      pitch: 70,
       duration: motionDuration(820),
       essential: true,
     });
@@ -1156,6 +1188,7 @@ export function ManhattanExperience() {
       data-basemap={basemap?.mode ?? "loading"}
       data-active-instrument={activeMode ?? "none"}
       data-architecture-detail={architectureDetail}
+      data-architecture-lens={architectureLens}
     >
       <section className="map-stage" aria-label="Interactive 3D map of Manhattan">
         <div
@@ -1252,9 +1285,14 @@ export function ManhattanExperience() {
         {activeMode === "architecture" ? (
           <ArchitectureControls
             detail={architectureDetail}
+            lens={architectureLens}
             modeledBuildings={manifest?.featureCount ?? null}
-            modeledTiers={manifest?.tierFeatureCount ?? null}
+            modeledDetails={manifest?.tierFeatureCount ?? null}
             onDetailChange={setArchitectureDetail}
+            onLensChange={(lens) => {
+              setArchitectureDetail("detail");
+              setArchitectureLens(lens);
+            }}
             onFocusDetail={focusArchitectureDetail}
             onClose={() => setActiveMode(null)}
           />

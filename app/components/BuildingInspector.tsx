@@ -10,6 +10,9 @@ export type BuildingSelection = {
   era: string;
   material: string;
   roofline: string;
+  roofFeature: string;
+  styleFamily: string;
+  facadeRhythm: string;
 };
 
 type BuildingInspectorProps = {
@@ -20,6 +23,7 @@ type BuildingInspectorProps = {
 
 const formatLabel = (value: string) =>
   value
+    .replaceAll("-", " ")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/^./, (letter) => letter.toUpperCase());
 
@@ -36,7 +40,7 @@ export function BuildingInspector({
       <header className="inspector-heading">
         <div>
           <span>Selected structure / {building.id}</span>
-          <h2>{Math.round(building.heightFt)} ft silhouette</h2>
+          <h2>{formatLabel(building.styleFamily)}</h2>
         </div>
         <button
           type="button"
@@ -47,9 +51,19 @@ export function BuildingInspector({
         </button>
       </header>
 
-      <div className="building-glyph" aria-hidden="true">
-        <Building2 size={28} strokeWidth={1.25} />
-        <span style={{ height: `${Math.min(100, building.heightFt / 7)}%` }} />
+      <div className="building-glyph" data-era={building.era} aria-hidden="true">
+        <div className="building-section">
+          <span className="building-roof" />
+          <span className="building-window-matrix">
+            {Array.from({ length: 15 }, (_, index) => (
+              <i key={index} />
+            ))}
+          </span>
+        </div>
+        <div className="building-height">
+          <Building2 size={14} strokeWidth={1.25} />
+          <strong>{Math.round(building.heightFt)} ft</strong>
+        </div>
       </div>
 
       <dl className="building-data">
@@ -66,12 +80,22 @@ export function BuildingInspector({
           <dd>{formatLabel(building.era)}</dd>
         </div>
         <div>
-          <dt>Roofline</dt>
-          <dd>{formatLabel(building.roofline)}</dd>
+          <dt>Window rhythm</dt>
+          <dd>{formatLabel(building.facadeRhythm)}</dd>
         </div>
         <div>
-          <dt>Material study</dt>
+          <dt>Envelope study</dt>
           <dd>{formatLabel(building.material)}</dd>
+        </div>
+        <div>
+          <dt>Roof silhouette</dt>
+          <dd>
+            {formatLabel(
+              building.roofFeature === "none"
+                ? building.roofline
+                : building.roofFeature,
+            )}
+          </dd>
         </div>
       </dl>
 
@@ -83,8 +107,8 @@ export function BuildingInspector({
         </div>
       </div>
       <p>
-        Height, footprint, and construction year come from NYC Open Data.
-        Floors, facade rhythm, material, and stepped roofline are interpretive.
+        Official: footprint, roof height, and recorded year. Interpretive:
+        floors, style family, window rhythm, envelope, setbacks, and roof detail.
       </p>
     </aside>
   );

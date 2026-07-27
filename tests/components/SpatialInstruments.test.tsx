@@ -79,23 +79,30 @@ describe("Architecture controls and inspector", () => {
   it("switches detail levels and reports model inventory", async () => {
     const user = userEvent.setup();
     const onDetailChange = vi.fn();
+    const onLensChange = vi.fn();
     const onFocusDetail = vi.fn();
     render(
       <ArchitectureControls
         detail="detail"
+        lens="ambient"
         modeledBuildings={45_311}
-        modeledTiers={2_847}
+        modeledDetails={8_247}
         onDetailChange={onDetailChange}
+        onLensChange={onLensChange}
         onFocusDetail={onFocusDetail}
         onClose={vi.fn()}
       />,
     );
 
     expect(screen.getByText("45,311")).toBeVisible();
-    expect(screen.getByText("2,847")).toBeVisible();
+    expect(screen.getByText("8,247")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Show city massing" }));
-    await user.click(screen.getByRole("button", { name: /Enter street detail/i }));
+    await user.click(screen.getByRole("button", { name: "View buildings by era" }));
+    await user.click(
+      screen.getByRole("button", { name: /Enter architecture scan/i }),
+    );
     expect(onDetailChange).toHaveBeenCalledWith("massing");
+    expect(onLensChange).toHaveBeenCalledWith("era");
     expect(onFocusDetail).toHaveBeenCalledOnce();
   });
 
@@ -108,6 +115,9 @@ describe("Architecture controls and inspector", () => {
       era: "prewar",
       material: "limestone",
       roofline: "crown",
+      roofFeature: "spire",
+      styleFamily: "setback-deco",
+      facadeRhythm: "vertical-tower-bays",
     };
     render(
       <BuildingInspector
@@ -117,9 +127,12 @@ describe("Architecture controls and inspector", () => {
       />,
     );
 
-    expect(screen.getByText("640 ft silhouette")).toBeVisible();
+    expect(screen.getByText("Setback deco")).toBeVisible();
+    expect(screen.getByText("640 ft")).toBeVisible();
+    expect(screen.getByText("Vertical tower bays")).toBeVisible();
+    expect(screen.getByText("Spire")).toBeVisible();
     expect(screen.getByText("Directional daylight")).toBeVisible();
-    expect(screen.getByText(/Height, footprint, and construction year/i)).toBeVisible();
+    expect(screen.getByText(/Official: footprint, roof height/i)).toBeVisible();
     expect(screen.getByText(/interpretive/i)).toBeVisible();
   });
 });

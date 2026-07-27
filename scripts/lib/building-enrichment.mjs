@@ -27,6 +27,59 @@ const selectMaterial = (era, id) => {
   return choices[numericHash(id) % choices.length];
 };
 
+const classifyStyleFamily = (era, heightClass, id) => {
+  const hash = numericHash(id);
+  if (era === "prewar") {
+    if (["tower", "supertall"].includes(heightClass)) return "setback-deco";
+    if (heightClass === "low") return "rowhouse-masonry";
+    return hash % 2 === 0 ? "beaux-arts-masonry" : "prewar-apartment";
+  }
+  if (era === "midcentury") {
+    return ["tower", "supertall"].includes(heightClass)
+      ? "international-curtain-wall"
+      : "postwar-slab";
+  }
+  if (era === "late20") {
+    return ["tower", "supertall"].includes(heightClass)
+      ? "postmodern-tower"
+      : "late-modern-masonry";
+  }
+  if (era === "contemporary") {
+    return ["tower", "supertall"].includes(heightClass)
+      ? "contemporary-glass-tower"
+      : "contemporary-infill";
+  }
+  return "unclassified-nyc";
+};
+
+const getFacadeRhythm = (styleFamily) =>
+  ({
+    "rowhouse-masonry": "punched-sash-bays",
+    "beaux-arts-masonry": "vertical-masonry-bays",
+    "prewar-apartment": "punched-masonry-grid",
+    "setback-deco": "vertical-tower-bays",
+    "international-curtain-wall": "curtain-wall-ribbon",
+    "postwar-slab": "horizontal-window-bands",
+    "postmodern-tower": "expressed-structural-grid",
+    "late-modern-masonry": "regular-punched-grid",
+    "contemporary-glass-tower": "large-glass-modules",
+    "contemporary-infill": "irregular-tall-openings",
+    "unclassified-nyc": "regular-window-grid",
+  })[styleFamily];
+
+const selectRoofFeature = (era, heightFt, heightClass, id) => {
+  const hash = numericHash(id);
+  if (heightClass === "supertall") {
+    return hash % 3 === 0 ? "spire" : "crown-cap";
+  }
+  if (era === "prewar" && heightFt >= 70 && heightFt <= 300 && hash % 5 === 0) {
+    return "water-tower";
+  }
+  if (heightFt >= 90 && hash % 3 !== 0) return "mechanical-penthouse";
+  if (heightFt >= 45 && hash % 4 === 0) return "stair-bulkhead";
+  return "none";
+};
+
 const normalizeYear = (value) => {
   const year = Number(value);
   if (!Number.isFinite(year) || year < 1600 || year > 2030) return null;
@@ -68,6 +121,7 @@ export const classifyBuilding = (properties = {}) => {
           : "supertall";
   const tierCount = heightFt >= 500 ? 2 : heightFt >= 180 ? 1 : 0;
   const bodyRatio = tierCount === 2 ? 0.64 : tierCount === 1 ? 0.76 : 1;
+  const styleFamily = classifyStyleFamily(era, heightClass, id);
 
   return {
     id: Number(id) || numericHash(id),
@@ -82,6 +136,9 @@ export const classifyBuilding = (properties = {}) => {
     floor_height_ft: floorHeightFt,
     height_class: heightClass,
     material: selectMaterial(era, id),
+    style_family: styleFamily,
+    facade_rhythm: getFacadeRhythm(styleFamily),
+    roof_feature: selectRoofFeature(era, heightFt, heightClass, id),
     roofline:
       tierCount === 2 ? "crown" : tierCount === 1 ? "setback" : "flat",
     tier_count: tierCount,
@@ -132,6 +189,135 @@ const scaleGeometry = (geometry, factor) => {
   return null;
 };
 
+const getPrimaryRing = (geometry) => {
+  if (geometry.type === "Polygon") return geometry.coordinates[0];
+  if (geometry.type === "MultiPolygon") {
+    return geometry.coordinates
+      .map((polygon) => polygon[0])
+      .filter(Boolean)
+      .sort((left, right) => right.length - left.length)[0];
+  }
+  return null;
+};
+
+const createRadialGeometry = (geometry, scale = 0.14, sides = 10) => {
+  const ring = getPrimaryRing(geometry);
+  if (!ring || ring.length < 4) return null;
+  const center = meanCenter(ring);
+  const longitudes = ring.map((coordinate) => coordinate[0]);
+  const latitudes = ring.map((coordinate) => coordinate[1]);
+  const width = Math.max(...longitudes) - Math.min(...longitudes);
+  const height = Math.max(...latitudes) - Math.min(...latitudes);
+  const longitudeRadius = clamp(width * scale, 0.000012, 0.00005);
+  const latitudeRadius = clamp(height * scale, 0.000012, 0.00005);
+  const coordinates = Array.from({ length: sides + 1 }, (_, index) => {
+    const angle = (index / sides) * Math.PI * 2;
+    return [
+      center[0] + Math.cos(angle) * longitudeRadius,
+      center[1] + Math.sin(angle) * latitudeRadius,
+    ];
+  });
+  return { type: "Polygon", coordinates: [coordinates] };
+};
+
+const createDetailFeature = (
+  enrichedProperties,
+  detailKind,
+  geometry,
+  baseFt,
+  heightFt,
+  sequence,
+  material,
+) => ({
+  type: "Feature",
+  id: enrichedProperties.id * 100 + sequence,
+  properties: {
+    ...enrichedProperties,
+    id: enrichedProperties.id * 100 + sequence,
+    parent_id: enrichedProperties.id,
+    tier: sequence,
+    detail_kind: detailKind,
+    material,
+    tier_base_ft: Number(baseFt.toFixed(1)),
+    tier_height_ft: Number(heightFt.toFixed(1)),
+  },
+  geometry,
+});
+
+export const createRoofDetails = (feature, enrichedProperties) => {
+  if (!feature.geometry || enrichedProperties.roof_feature === "none") return [];
+  const baseFt = enrichedProperties.height_ft;
+  const kind = enrichedProperties.roof_feature;
+
+  if (kind === "water-tower") {
+    const geometry = createRadialGeometry(feature.geometry, 0.13, 10);
+    if (!geometry) return [];
+    return [
+      createDetailFeature(
+        enrichedProperties,
+        kind,
+        geometry,
+        baseFt + 5,
+        baseFt + 19,
+        91,
+        "wood",
+      ),
+    ];
+  }
+
+  if (kind === "spire") {
+    const crownGeometry = scaleGeometry(feature.geometry, 0.3);
+    const spireGeometry = createRadialGeometry(feature.geometry, 0.045, 8);
+    if (!crownGeometry || !spireGeometry) return [];
+    return [
+      createDetailFeature(
+        enrichedProperties,
+        "crown-cap",
+        crownGeometry,
+        baseFt,
+        baseFt + 22,
+        92,
+        "metal",
+      ),
+      createDetailFeature(
+        enrichedProperties,
+        kind,
+        spireGeometry,
+        baseFt + 22,
+        baseFt + clamp(baseFt * 0.11, 48, 110),
+        93,
+        "metal",
+      ),
+    ];
+  }
+
+  const scale =
+    kind === "crown-cap"
+      ? 0.34
+      : kind === "mechanical-penthouse"
+        ? 0.3
+        : 0.2;
+  const geometry = scaleGeometry(feature.geometry, scale);
+  if (!geometry) return [];
+  const addition =
+    kind === "crown-cap"
+      ? clamp(baseFt * 0.05, 18, 34)
+      : kind === "mechanical-penthouse"
+        ? 17
+        : 10;
+  return [
+    createDetailFeature(
+      enrichedProperties,
+      kind,
+      geometry,
+      baseFt,
+      baseFt + addition,
+      94,
+      kind === "stair-bulkhead" ? enrichedProperties.material : "metal",
+    ),
+  ];
+};
+
 export const createBuildingTiers = (feature, enrichedProperties) => {
   if (!feature.geometry || enrichedProperties.tier_count === 0) return [];
   const definitions =
@@ -170,6 +356,8 @@ export const createBuildingTiers = (feature, enrichedProperties) => {
 export const enrichBuildingCollection = (collection) => {
   const buildings = [];
   const tiers = [];
+  let roofDetailCount = 0;
+  let setbackTierCount = 0;
 
   for (const feature of collection.features ?? []) {
     if (
@@ -185,12 +373,17 @@ export const enrichBuildingCollection = (collection) => {
       properties,
     };
     buildings.push(building);
-    tiers.push(...createBuildingTiers(building, properties));
+    const buildingTiers = createBuildingTiers(building, properties);
+    const roofDetails = createRoofDetails(building, properties);
+    setbackTierCount += buildingTiers.length;
+    roofDetailCount += roofDetails.length;
+    tiers.push(...buildingTiers, ...roofDetails);
   }
 
   return {
     buildings: { type: "FeatureCollection", features: buildings },
     tiers: { type: "FeatureCollection", features: tiers },
+    stats: { setbackTierCount, roofDetailCount },
   };
 };
 

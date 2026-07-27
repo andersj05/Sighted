@@ -69,6 +69,41 @@ Sighted is a map-first instrument for finding where Manhattan will feel best at 
 - Selected buildings gain an outline and architecture metadata.
 - Work is capped to visible/selected geometry; no permanent render loop is allowed.
 
+### Architecture lens
+
+The Form instrument is a compact three-reading atlas rather than a filter
+dashboard:
+
+- **Light** keeps the solar palette dominant so mass and shadow remain primary.
+- **Era** separates pre-1946, 1946-79, 1980-99, and 2000+ construction.
+- **Fabric** separates inferred masonry, stone, glass, and metal envelopes.
+
+Choosing a lens automatically enables progressive detail. Entering Architecture
+Scan closes the sheet, moves to the close-range LOD, and returns the map to the
+full viewport. On mobile, the sheet is capped to 42% of the viewport so the city
+remains visible while controls are open.
+
+Eligible roofs gain deterministic water-tower, stair-bulkhead, mechanical,
+crown-cap, or spire silhouettes without creating another render path. Facades
+use era-specific punched windows, ribbon bands, or curtain-wall modules.
+
+### Source-honesty contract
+
+- NYC Open Data provides footprint, roof height, and recorded construction year.
+- Style family, material, window rhythm, floor count, setback geometry, and
+  rooftop features are deterministic interpretations and are labeled as such.
+- The style taxonomy is informed by the Landmarks Preservation Commission's
+  architectural resources, but it is not a landmark designation or a claim that
+  every individual facade has been surveyed.
+- NYC Planning's 2014 3D model is the future truth path for selected roof
+  structures and iconic buildings after conversion and provenance review.
+
+Primary references:
+
+- https://www.nyc.gov/site/lpc/designations/maps.page
+- https://www.nyc.gov/site/lpc/applications/rowhouse-manual.page
+- https://www.nyc.gov/content/planning/pages/resources/datasets/nyc-3d-model
+
 ### Future LOD 2 truth path
 
 NYC Planning publishes an older hybrid LOD 1/2 CityGML model derived from 2014 aerial imagery. Approximately 100 iconic buildings were captured at LOD 2. That dataset is suitable for a curated iconic-building pipeline after conversion and licensing/provenance review, but it must not be presented as a current citywide model.
@@ -113,7 +148,9 @@ NYC Planning publishes an older hybrid LOD 1/2 CityGML model derived from 2014 a
 - Light is controlled by a world-space solar orbit. Its accessible range input
   remains keyboard operable while the visible thumb travels along the day arc.
 - Architecture switches MapLibre tier and facade layers between Massing and
-  Detail modes. Selecting a rendered building opens a source-honest inspector.
+  Detail modes. Light, Era, and Fabric lenses recolor the existing extrusion
+  paths without adding another layer. Selecting a rendered building opens a
+  source-honest inspector with style, window, envelope, and roof readings.
 - IBM Plex Sans Condensed, IBM Plex Sans, and IBM Plex Mono are bundled locally
   and match the Figma typography foundation without a third-party font request.
 - The MapLibre container is explicitly pinned to the viewport to prevent its

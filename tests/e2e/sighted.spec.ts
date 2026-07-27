@@ -115,7 +115,16 @@ test("renders an idle 3D Manhattan scene and completes the route flow", async ({
     "data-architecture-detail",
     "detail",
   );
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "View buildings by era" }).click();
+  await expect(page.locator("main.experience")).toHaveAttribute(
+    "data-architecture-lens",
+    "era",
+  );
+  await expect(page.getByText("Pre-1946")).toBeVisible();
+  await page.getByRole("button", { name: "Enter architecture scan" }).click();
+  await expect(
+    page.getByRole("complementary", { name: "Architecture controls" }),
+  ).toBeHidden();
   await page.getByRole("button", { name: "Walk instrument" }).click();
   await page.getByRole("button", { name: "Cocktails" }).click();
   await expect(page.getByRole("button", { name: "Cocktails" })).toHaveAttribute(
@@ -170,6 +179,14 @@ test("keeps discovery and route controls usable on mobile", async ({
     "ready",
   );
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Form instrument" }).click();
+  await page.getByRole("button", { name: "View buildings by fabric" }).click();
+  await expect(page.locator("main.experience")).toHaveAttribute(
+    "data-architecture-lens",
+    "material",
+  );
+  await expect(page.getByText("Masonry")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Walk instrument" }).click();
   await expect(page.getByRole("button", { name: "Dinner" })).toBeVisible();
   await page.getByRole("button", { name: "Coffee" }).click();

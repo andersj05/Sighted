@@ -37,6 +37,7 @@ describe("demand-driven rendering architecture", () => {
     expect(
       source.match(/id: "manhattan-building-facade-rhythm"/g),
     ).toHaveLength(1);
+    expect(source).toContain('data-architecture-lens={architectureLens}');
   });
 
   it("keeps the interface rectilinear outside semantic circular controls", async () => {
@@ -53,6 +54,7 @@ describe("demand-driven rendering architecture", () => {
     expect(styles).toMatch(
       /\.map-canvas\.maplibregl-map\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?height:\s*100%;/,
     );
+    expect(styles).toContain("max-height: min(42dvh, 390px)");
   });
 });
 

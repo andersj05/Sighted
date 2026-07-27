@@ -18,12 +18,22 @@ const isRedundantBuildingLayer = (layer: LayerSpecification) => {
   );
 };
 
+const isHighNoisePointOfInterestLayer = (layer: LayerSpecification) =>
+  layer.type === "symbol" &&
+  /(^|[-_. ])(poi|amenity|shop|restaurant|cafe|bar|hotel|hospital|pharmacy|parking|attraction|school|college|university)($|[-_. ])/i.test(
+    layer.id,
+  );
+
 export const sanitizeBasemapStyle = (
   style: StyleSpecification,
 ): StyleSpecification => ({
   ...style,
   name: "Sighted streets",
-  layers: style.layers.filter((layer) => !isRedundantBuildingLayer(layer)),
+  layers: style.layers.filter(
+    (layer) =>
+      !isRedundantBuildingLayer(layer) &&
+      !isHighNoisePointOfInterestLayer(layer),
+  ),
 });
 
 export const loadBasemapStyle = async (): Promise<BasemapResult> => {
