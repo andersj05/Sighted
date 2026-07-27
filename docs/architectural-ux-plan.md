@@ -78,20 +78,42 @@ dashboard:
 - **Era** separates pre-1946, 1946-79, 1980-99, and 2000+ construction.
 - **Fabric** separates inferred masonry, stone, glass, and metal envelopes.
 
-Choosing a lens automatically enables progressive detail. Entering Architecture
-Scan closes the sheet, moves to the close-range LOD, and returns the map to the
-full viewport. On mobile, the sheet is capped to 42% of the viewport so the city
+Fabric is the default city reading, so Manhattan arrives with architectural
+variation before the user opens Form. Each material family has three
+deterministic tonal variants and a dedicated window/mullion cadence. Choosing a
+lens automatically enables progressive detail. Entering Architecture Scan
+closes the sheet, moves to the close-range LOD, and returns the map to the full
+viewport. On mobile, the sheet is capped to 42% of the viewport so the city
 remains visible while controls are open.
 
 Eligible roofs gain deterministic water-tower, stair-bulkhead, mechanical,
 crown-cap, or spire silhouettes without creating another render path. Facades
-use era-specific punched windows, ribbon bands, or curtain-wall modules.
+use material-specific punched windows, ribbon bands, curtain-wall modules, and
+mortar/mullion colors.
+
+### Sighted cartography
+
+The provider supplies street, water, park, and label geometry, but not the
+visual language. At runtime its paint rules are cloned and translated into a
+Sighted-native palette: near-black water, ink-green land, restrained warm road
+hierarchy, muted parks, and low-contrast labels with a dark halo. Generic POIs,
+provider building layers, highway shields, and fill textures are removed.
+
+The result is one continuous composition. Streets and labels remain useful
+context under the 3D city while ground, façade, panels, solar lighting, and
+selection states share the same contrast and color system. The local-first
+fallback uses the same background token.
 
 ### Source-honesty contract
 
 - NYC Open Data provides footprint, roof height, and recorded construction year.
 - Style family, material, window rhythm, floor count, setback geometry, and
   rooftop features are deterministic interpretations and are labeled as such.
+- `facade_variant` is a stable visual seed, not a claim about a surveyed
+  building color.
+- PLUTO's building class and land-use fields are the next citywide inputs for
+  improving envelope inference; the public dictionary does not define a
+  citywide surveyed exterior-material field.
 - The style taxonomy is informed by the Landmarks Preservation Commission's
   architectural resources, but it is not a landmark designation or a claim that
   every individual facade has been surveyed.
@@ -103,6 +125,7 @@ Primary references:
 - https://www.nyc.gov/site/lpc/designations/maps.page
 - https://www.nyc.gov/site/lpc/applications/rowhouse-manual.page
 - https://www.nyc.gov/content/planning/pages/resources/datasets/nyc-3d-model
+- https://www.nyc.gov/assets/planning/download/pdf/data-maps/open-data/pluto_datadictionary.pdf
 
 ### Future LOD 2 truth path
 
@@ -148,9 +171,13 @@ NYC Planning publishes an older hybrid LOD 1/2 CityGML model derived from 2014 a
 - Light is controlled by a world-space solar orbit. Its accessible range input
   remains keyboard operable while the visible thumb travels along the day arc.
 - Architecture switches MapLibre tier and facade layers between Massing and
-  Detail modes. Light, Era, and Fabric lenses recolor the existing extrusion
-  paths without adding another layer. Selecting a rendered building opens a
-  source-honest inspector with style, window, envelope, and roof readings.
+  Detail modes. Fabric is on by default; Light, Era, and Fabric recolor the
+  existing extrusion paths without adding another layer. Selecting a rendered
+  building opens a source-honest inspector with style, window, envelope, and
+  roof readings.
+- The network basemap is restyled at load time into the Sighted palette, so
+  provider geometry remains available without importing provider colors or
+  visual clutter into the experience.
 - IBM Plex Sans Condensed, IBM Plex Sans, and IBM Plex Mono are bundled locally
   and match the Figma typography foundation without a third-party font request.
 - The MapLibre container is explicitly pinned to the viewport to prevent its

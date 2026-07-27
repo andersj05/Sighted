@@ -122,6 +122,7 @@ export const classifyBuilding = (properties = {}) => {
   const tierCount = heightFt >= 500 ? 2 : heightFt >= 180 ? 1 : 0;
   const bodyRatio = tierCount === 2 ? 0.64 : tierCount === 1 ? 0.76 : 1;
   const styleFamily = classifyStyleFamily(era, heightClass, id);
+  const facadeVariant = numericHash(`${id}-facade`) % 3;
 
   return {
     id: Number(id) || numericHash(id),
@@ -136,6 +137,8 @@ export const classifyBuilding = (properties = {}) => {
     floor_height_ft: floorHeightFt,
     height_class: heightClass,
     material: selectMaterial(era, id),
+    facade_variant: facadeVariant,
+    material_basis: "era-height-inference",
     style_family: styleFamily,
     facade_rhythm: getFacadeRhythm(styleFamily),
     roof_feature: selectRoofFeature(era, heightFt, heightClass, id),
