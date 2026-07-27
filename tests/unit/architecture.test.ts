@@ -23,7 +23,9 @@ describe("architectural material rendering", () => {
     expect(expression[0]).toBe("case");
     expect(JSON.stringify(expression)).toContain("feature-state");
     expect(JSON.stringify(expression)).toContain("material");
-    expect(JSON.stringify(expression)).toContain("terracotta");
+    expect(JSON.stringify(expression)).toContain("facade_variant");
+    expect(JSON.stringify(expression)).toContain("brick-0");
+    expect(JSON.stringify(expression)).toContain("terracotta-2");
   });
 
   it("builds distinct ambient, era, and material lenses with text legends", () => {
@@ -60,13 +62,13 @@ describe("architectural material rendering", () => {
     expect(pattern.data).toHaveLength(8 * 12 * 4);
     expect(Math.max(...alphaValues)).toBe(82);
     expect(Math.min(...alphaValues)).toBe(0);
-    expect(Object.keys(FACADE_PATTERNS)).toHaveLength(4);
+    expect(Object.keys(FACADE_PATTERNS)).toHaveLength(7);
     expect(
       Math.max(
-        ...Array.from(FACADE_PATTERNS["facade-contemporary"].data).filter(
+        ...Array.from(FACADE_PATTERNS["facade-glass"].data).filter(
           (_, index) => index % 4 === 3,
         ),
       ),
-    ).toBe(92);
+    ).toBe(138);
   });
 });

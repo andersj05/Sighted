@@ -59,13 +59,13 @@ export const mixHex = (base: string, tint: string, amount: number) => {
 };
 
 const MATERIAL_TINTS = {
-  brick: "#7f4537",
-  concrete: "#81847f",
-  glass: "#557483",
-  limestone: "#d2c5a7",
-  metal: "#9ba7a8",
-  stone: "#a39787",
-  terracotta: "#a8543f",
+  brick: "#9b5547",
+  concrete: "#8b908a",
+  glass: "#5f8794",
+  limestone: "#d7c8a9",
+  metal: "#a5b4b6",
+  stone: "#aaa08e",
+  terracotta: "#b45f46",
   wood: "#8d6541",
 } as const;
 
@@ -112,13 +112,7 @@ export const getArchitectureColorExpression = (
   lens: ArchitectureLens = "material",
 ): ExpressionSpecification => {
   const tintAmount =
-    lens === "ambient" ? (tier ? 0.2 : 0.08) : tier ? 0.72 : 0.58;
-  const palette = lens === "era" ? ERA_TINTS : MATERIAL_TINTS;
-  const property = lens === "era" ? "era" : "material";
-  const pairs = Object.entries(palette).flatMap(([value, tint]) => [
-    value,
-    mixHex(base, tint, tintAmount),
-  ]);
+    lens === "ambient" ? (tier ? 0.2 : 0.08) : tier ? 0.78 : 0.66;
 
   if (lens === "ambient") {
     return [
@@ -129,13 +123,34 @@ export const getArchitectureColorExpression = (
     ] as unknown as ExpressionSpecification;
   }
 
+  const propertyExpression =
+    lens === "material"
+      ? [
+          "concat",
+          ["coalesce", ["get", "material"], "stone"],
+          "-",
+          ["to-string", ["coalesce", ["get", "facade_variant"], 1]],
+        ]
+      : ["coalesce", ["get", "era"], "unknown"];
+  const pairs =
+    lens === "material"
+      ? Object.entries(MATERIAL_TINTS).flatMap(([material, tint]) =>
+          [-0.1, 0, 0.1].flatMap((offset, variant) => [
+            `${material}-${variant}`,
+            mixHex(base, tint, Math.max(0, Math.min(1, tintAmount + offset))),
+          ]),
+        )
+      : Object.entries(ERA_TINTS).flatMap(([era, tint]) => [
+          era,
+          mixHex(base, tint, tintAmount),
+        ]);
   const expression = [
     "case",
     ["boolean", ["feature-state", "hover"], false],
     highlight,
     [
       "match",
-      ["coalesce", ["get", property], lens === "era" ? "unknown" : "stone"],
+      propertyExpression,
       ...pairs,
       base,
     ],
@@ -150,6 +165,7 @@ export const createFacadePattern = (
   horizontalCadence: number,
   options: {
     paneColor?: string;
+    lineColor?: string;
     paneAlpha?: number;
     lineAlpha?: number;
     paneWidth?: number;
@@ -157,6 +173,7 @@ export const createFacadePattern = (
   } = {},
 ) => {
   const pane = parseHex(options.paneColor ?? "#f5f0dc");
+  const line = parseHex(options.lineColor ?? options.paneColor ?? "#f5f0dc");
   const paneAlpha = options.paneAlpha ?? 82;
   const lineAlpha = options.lineAlpha ?? 34;
   const paneWidth = Math.min(
@@ -181,9 +198,9 @@ export const createFacadePattern = (
         floorOffset > 0 &&
         floorOffset <= paneHeight;
       const alpha = isPane ? paneAlpha : isFloor || isBay ? lineAlpha : 0;
-      data[offset] = pane.red;
-      data[offset + 1] = pane.green;
-      data[offset + 2] = pane.blue;
+      data[offset] = isPane ? pane.red : line.red;
+      data[offset + 1] = isPane ? pane.green : line.green;
+      data[offset + 2] = isPane ? pane.blue : line.blue;
       data[offset + 3] = alpha;
     }
   }
@@ -191,32 +208,60 @@ export const createFacadePattern = (
 };
 
 export const FACADE_PATTERNS = {
-  "facade-prewar": createFacadePattern(16, 20, 5, 6, {
-    paneColor: "#f1c98f",
-    paneAlpha: 88,
-    lineAlpha: 27,
+  "facade-brick": createFacadePattern(16, 20, 5, 6, {
+    paneColor: "#94b1b6",
+    lineColor: "#d68a69",
+    paneAlpha: 118,
+    lineAlpha: 44,
     paneWidth: 2,
     paneHeight: 4,
   }),
-  "facade-midcentury": createFacadePattern(12, 18, 4, 7, {
-    paneColor: "#a9c9ce",
-    paneAlpha: 76,
-    lineAlpha: 25,
+  "facade-limestone": createFacadePattern(16, 20, 5, 6, {
+    paneColor: "#a3bdc1",
+    lineColor: "#eee0c1",
+    paneAlpha: 108,
+    lineAlpha: 38,
+    paneWidth: 2,
+    paneHeight: 4,
+  }),
+  "facade-terracotta": createFacadePattern(15, 20, 5, 6, {
+    paneColor: "#8fabb2",
+    lineColor: "#df8060",
+    paneAlpha: 112,
+    lineAlpha: 48,
+    paneWidth: 2,
+    paneHeight: 4,
+  }),
+  "facade-concrete": createFacadePattern(12, 18, 4, 7, {
+    paneColor: "#9fc2c8",
+    lineColor: "#c1c4bd",
+    paneAlpha: 104,
+    lineAlpha: 31,
     paneWidth: 3,
     paneHeight: 4,
   }),
-  "facade-late20": createFacadePattern(10, 16, 5, 6, {
-    paneColor: "#9fc2d4",
-    paneAlpha: 82,
-    lineAlpha: 32,
+  "facade-glass": createFacadePattern(10, 16, 5, 6, {
+    paneColor: "#acd7df",
+    lineColor: "#d9e7e5",
+    paneAlpha: 138,
+    lineAlpha: 46,
     paneWidth: 4,
     paneHeight: 5,
   }),
-  "facade-contemporary": createFacadePattern(12, 18, 6, 8, {
-    paneColor: "#c5dde1",
-    paneAlpha: 92,
-    lineAlpha: 22,
+  "facade-metal": createFacadePattern(12, 18, 6, 8, {
+    paneColor: "#bad4d8",
+    lineColor: "#d4dcda",
+    paneAlpha: 122,
+    lineAlpha: 42,
     paneWidth: 5,
     paneHeight: 7,
+  }),
+  "facade-stone": createFacadePattern(14, 20, 5, 7, {
+    paneColor: "#98b4ba",
+    lineColor: "#c5bca8",
+    paneAlpha: 106,
+    lineAlpha: 34,
+    paneWidth: 2,
+    paneHeight: 4,
   }),
 } as const;

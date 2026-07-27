@@ -33,7 +33,7 @@ export const LOCAL_MAP_STYLE: StyleSpecification = {
       id: "sighted-background",
       type: "background",
       paint: {
-        "background-color": "#09151b",
+        "background-color": "#071419",
       },
     },
   ],

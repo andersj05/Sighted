@@ -54,8 +54,8 @@ export function ArchitectureControls({
       </header>
 
       <p className="instrument-copy">
-        Move close to reveal inferred window rhythms and roof silhouettes over
-        official NYC massing.
+        City fabric is on by default. Move close to reveal material-specific
+        window rhythms and roof silhouettes over official NYC massing.
       </p>
 
       <section

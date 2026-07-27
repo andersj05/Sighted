@@ -46,6 +46,9 @@ describe("building architectural enrichment", () => {
     });
     expect(first.floor_count).toBe(20);
     expect(["brick", "limestone", "terracotta"]).toContain(first.material);
+    expect(first.facade_variant).toBeGreaterThanOrEqual(0);
+    expect(first.facade_variant).toBeLessThanOrEqual(2);
+    expect(first.material_basis).toBe("era-height-inference");
   });
 
   it("creates inset setback tiers that preserve the official roof height", () => {
@@ -114,6 +117,7 @@ describe("building architectural enrichment", () => {
     expect(result.buildings.features[0].properties).toMatchObject({
       body_height_ft: 167.2,
       roofline: "setback",
+      material_basis: "era-height-inference",
     });
     expect(result.tiers.features[0].properties.parent_id).toBe(11);
     expect(result.tiers.features[1].properties.detail_kind).toBe(

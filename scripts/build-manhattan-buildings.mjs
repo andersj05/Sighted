@@ -172,10 +172,11 @@ const buildTiles = async (collection) => {
     maxZoom: MAX_ZOOM,
     bounds: MANHATTAN_BOUNDS,
     architecturalModel: {
-      version: 2,
+      version: 3,
       levels: [
         "official-massing",
         "inferred-style-family",
+        "inferred-material-variation",
         "facade-window-rhythm",
         "procedural-setbacks",
         "procedural-rooftop-details",
@@ -185,6 +186,8 @@ const buildTiles = async (collection) => {
         "style_family",
         "facade_rhythm",
         "material",
+        "facade_variant",
+        "material_basis",
         "roof_feature",
       ],
     },

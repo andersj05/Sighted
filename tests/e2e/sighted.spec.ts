@@ -34,6 +34,10 @@ test("renders an idle 3D Manhattan scene and completes the route flow", async ({
     "data-basemap",
     /network|fallback/,
   );
+  await expect(page.locator("main.experience")).toHaveAttribute(
+    "data-architecture-lens",
+    "material",
+  );
   await expect(
     page.getByRole("button", { name: "Place instrument" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -177,6 +181,10 @@ test("keeps discovery and route controls usable on mobile", async ({
   await expect(page.locator(".scene-status")).toHaveAttribute(
     "data-map-status",
     "ready",
+  );
+  await expect(page.locator("main.experience")).toHaveAttribute(
+    "data-architecture-lens",
+    "material",
   );
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
   await page.getByRole("button", { name: "Form instrument" }).click();

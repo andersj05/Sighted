@@ -348,7 +348,7 @@ export function ManhattanExperience() {
   const [architectureDetail, setArchitectureDetail] =
     useState<ArchitectureDetail>("detail");
   const [architectureLens, setArchitectureLens] =
-    useState<ArchitectureLens>("ambient");
+    useState<ArchitectureLens>("material");
   const [selectedBuilding, setSelectedBuilding] =
     useState<BuildingSelection | null>(null);
 
@@ -481,7 +481,7 @@ export function ManhattanExperience() {
           source: "manhattan-land",
           paint: {
             "fill-color": INITIAL_PALETTE.land,
-            "fill-opacity": basemap.mode === "network" ? 0.18 : 1,
+            "fill-opacity": basemap.mode === "network" ? 0.28 : 1,
           },
         },
         firstRoadLayerId ?? firstLabelLayerId,
@@ -582,8 +582,7 @@ export function ManhattanExperience() {
         },
         firstRoadLayerId ?? firstLabelLayerId,
       );
-      map.addLayer(
-        {
+      map.addLayer({
           id: "manhattan-buildings-3d",
           type: "fill-extrusion",
           source: "nyc-buildings",
@@ -600,16 +599,13 @@ export function ManhattanExperience() {
               INITIAL_PALETTE.building,
               INITIAL_PALETTE.buildingTop,
               false,
-              "ambient",
+              "material",
             ),
             "fill-extrusion-opacity": 0.96,
             "fill-extrusion-vertical-gradient": true,
           },
-        },
-        firstLabelLayerId,
-      );
-      map.addLayer(
-        {
+        });
+      map.addLayer({
           id: "manhattan-building-tiers",
           type: "fill-extrusion",
           source: "nyc-buildings",
@@ -630,25 +626,22 @@ export function ManhattanExperience() {
               INITIAL_PALETTE.building,
               INITIAL_PALETTE.buildingTop,
               true,
-              "ambient",
+              "material",
             ),
             "fill-extrusion-opacity": 0.98,
             "fill-extrusion-vertical-gradient": true,
           },
-        },
-        firstLabelLayerId,
-      );
+        });
 
       for (const [name, image] of Object.entries(FACADE_PATTERNS)) {
         if (!map.hasImage(name)) map.addImage(name, image);
       }
-      map.addLayer(
-        {
+      map.addLayer({
           id: "manhattan-building-facade-rhythm",
           type: "fill-extrusion",
           source: "nyc-buildings",
           "source-layer": "buildings",
-          minzoom: 15.6,
+          minzoom: 14.8,
           paint: {
             "fill-extrusion-height": [
               "*",
@@ -658,31 +651,33 @@ export function ManhattanExperience() {
             "fill-extrusion-base": 0.02,
             "fill-extrusion-pattern": [
               "match",
-              ["coalesce", ["get", "era"], "unknown"],
-              "prewar",
-              "facade-prewar",
-              "midcentury",
-              "facade-midcentury",
-              "late20",
-              "facade-late20",
-              "contemporary",
-              "facade-contemporary",
-              "facade-midcentury",
+              ["coalesce", ["get", "material"], "stone"],
+              "brick",
+              "facade-brick",
+              "limestone",
+              "facade-limestone",
+              "terracotta",
+              "facade-terracotta",
+              "concrete",
+              "facade-concrete",
+              "glass",
+              "facade-glass",
+              "metal",
+              "facade-metal",
+              "facade-stone",
             ],
             "fill-extrusion-opacity": [
               "interpolate",
               ["linear"],
               ["zoom"],
-              15.6,
-              0.36,
+              14.8,
+              0.22,
               17.2,
-              0.72,
+              0.78,
             ],
-            "fill-extrusion-vertical-gradient": false,
+            "fill-extrusion-vertical-gradient": true,
           },
-        },
-        firstLabelLayerId,
-      );
+        });
 
       map.on("mousemove", "manhattan-buildings-3d", (event) => {
         const id = event.features?.[0]?.id;
@@ -724,15 +719,14 @@ export function ManhattanExperience() {
 
       const worldSun = new WorldSunLayer();
       worldSunRef.current = worldSun;
-      map.addLayer(worldSun, firstLabelLayerId);
+      map.addLayer(worldSun);
 
       map.addSource("walking-route", {
         type: "geojson",
         data: EMPTY_FEATURES,
         lineMetrics: true,
       });
-      map.addLayer(
-        {
+      map.addLayer({
           id: "walking-route-casing",
           type: "line",
           source: "walking-route",
@@ -745,11 +739,8 @@ export function ManhattanExperience() {
             "line-width": 10,
             "line-blur": 2,
           },
-        },
-        firstLabelLayerId,
-      );
-      map.addLayer(
-        {
+        });
+      map.addLayer({
           id: "walking-route-line",
           type: "line",
           source: "walking-route",
@@ -771,15 +762,12 @@ export function ManhattanExperience() {
             ],
             "line-width": 4,
           },
-        },
-        firstLabelLayerId,
-      );
+        });
       map.addSource("walking-route-steps", {
         type: "geojson",
         data: EMPTY_FEATURES,
       });
-      map.addLayer(
-        {
+      map.addLayer({
           id: "walking-route-step-casing",
           type: "circle",
           source: "walking-route-steps",
@@ -789,11 +777,8 @@ export function ManhattanExperience() {
             "circle-stroke-color": "#0a0d0d",
             "circle-stroke-width": 2,
           },
-        },
-        firstLabelLayerId,
-      );
-      map.addLayer(
-        {
+        });
+      map.addLayer({
           id: "walking-route-steps",
           type: "circle",
           source: "walking-route-steps",
@@ -803,9 +788,7 @@ export function ManhattanExperience() {
             "circle-stroke-color": "#fff0c3",
             "circle-stroke-width": 0.7,
           },
-        },
-        firstLabelLayerId,
-      );
+        });
 
       setMapReady(true);
       updateVisibleCount();

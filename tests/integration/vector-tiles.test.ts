@@ -16,7 +16,10 @@ describe("bundled Manhattan vector tiles", () => {
       ),
     );
     expect(manifest.featureCount).toBeGreaterThan(40_000);
-    expect(manifest.architecturalModel.version).toBe(2);
+    expect(manifest.architecturalModel.version).toBe(3);
+    expect(manifest.architecturalModel.interpretiveFields).toContain(
+      "facade_variant",
+    );
     expect(manifest.roofDetailCount).toBeGreaterThan(1_000);
     expect(manifest.setbackTierCount).toBeGreaterThan(1_000);
     expect(manifest.tileCount).toBeGreaterThan(1_000);
@@ -49,6 +52,10 @@ describe("bundled Manhattan vector tiles", () => {
     expect(Number(building.body_height_ft)).toBeGreaterThan(0);
     expect(building).toHaveProperty("era");
     expect(building).toHaveProperty("material");
+    expect(building).toHaveProperty("facade_variant");
+    expect(Number(building.facade_variant)).toBeGreaterThanOrEqual(0);
+    expect(Number(building.facade_variant)).toBeLessThanOrEqual(2);
+    expect(building.material_basis).toBe("era-height-inference");
     expect(building).toHaveProperty("floor_count");
     expect(building).toHaveProperty("style_family");
     expect(building).toHaveProperty("facade_rhythm");
